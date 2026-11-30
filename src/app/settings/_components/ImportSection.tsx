@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ImportItem } from '@/domain/notion/apis/notion.dto';
 import { useNotionImport, useNotionRoots } from '@/domain/notion/queries/notion';
@@ -10,10 +10,13 @@ import SettingSection from '@/shared/components/settings/SettingSection';
 import Switch from '@/shared/components/settings/Switch';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
-const FIELD = 'border-base-300 bg-base-100 min-w-0 rounded-xl border px-3 py-2';
+const FIELD = 'border-base-300 bg-base-100 placeholder:text-muted min-w-0 rounded-xl border px-3 py-2';
 
 /** Brings pages and databases over from Notion. The token stays in this component's state. */
 export default function ImportSection() {
+  // ref
+  const resultRef = useRef<HTMLDivElement>(null);
+
   // state
   const [token, setToken] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -39,7 +42,14 @@ export default function ImportSection() {
   // A wrong or expired token is the one failure worth its own words.
   const explain = (error: AppError) =>
     error.message.startsWith('401') ? t.importer.badToken : `${t.importer.failed} (${error.message})`;
-  const problem = startError ?? findError;
+
+  // useEffect
+  useEffect(() => {
+    // The result appears below the fold of this small window: bring it into view.
+    if (report) {
+      resultRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [report]);
 
   // handle
   const handleImport = () => {
@@ -53,8 +63,8 @@ export default function ImportSection() {
     }
   };
 
-  const list = (items: ImportItem[], word: (item: ImportItem) => string) => (
-    <ul className="text-muted mt-1 text-[12px] break-words select-text">
+  const list = (items: ImportItem[], word: (item: ImportItem) => string, lang?: string) => (
+    <ul lang={lang} className="text-muted mt-1 text-[12px] break-words select-text">
       {items.map((item, i) => (
         <li key={i} className="py-0.5">
           <span className="text-base-content">{item.page || t.pages.untitled}</span> · {word(item)}
@@ -73,7 +83,13 @@ export default function ImportSection() {
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <div className="mt-3 flex gap-2">
+          <form
+            className="mt-3 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              findRoots(token);
+            }}
+          >
             <input
               type="password"
               aria-label={t.importer.token}
@@ -85,13 +101,13 @@ export default function ImportSection() {
               disabled={isRunning}
               onChange={(e) => setToken(e.target.value)}
             />
-            <Button disabled={!token.trim() || isFinding || isRunning} onClick={() => findRoots(token)}>
+            <Button type="submit" disabled={!token.trim() || isFinding || isRunning}>
               {isFinding ? t.importer.finding : t.importer.find}
             </Button>
-          </div>
-          {problem && (
+          </form>
+          {findError && (
             <p role="alert" className="text-error mt-2 text-[12px] break-words">
-              {explain(problem)}
+              {explain(findError)}
             </p>
           )}
         </div>
@@ -101,7 +117,7 @@ export default function ImportSection() {
           {roots.length === 0 ? (
             <p className="text-muted py-3 text-[12px]">{t.importer.nothingFound}</p>
           ) : (
-            <fieldset className="border-divider border-b py-3" disabled={isRunning}>
+            <fieldset className="border-divider min-w-0 border-b py-3" disabled={isRunning}>
               <legend className="font-semibold">{t.importer.choose}</legend>
               <ul>
                 {roots.map((root) => (
@@ -115,7 +131,9 @@ export default function ImportSection() {
                           setChosen(e.target.checked ? [...chosen, root.id] : chosen.filter((id) => id !== root.id))
                         }
                       />
-                      <span aria-hidden="true">{root.icon ?? ''}</span>
+                      <span aria-hidden="true" className="w-4 shrink-0 text-center">
+                        {root.icon ?? ''}
+                      </span>
                       <span className="min-w-0 flex-1 break-words">{root.title || t.pages.untitled}</span>
                       <small className="text-muted shrink-0 text-[11px]">{t.importer.kinds[root.kind]}</small>
                     </label>
@@ -161,13 +179,18 @@ export default function ImportSection() {
                   </Button>
                 )}
               </SettingRow>
+              {startError && (
+                <p role="alert" className="text-error pb-3 text-[12px] break-words">
+                  {explain(startError)}
+                </p>
+              )}
             </>
           )}
         </SettingSection>
       )}
       {report && (
         <SettingSection>
-          <div role="status" className="py-3">
+          <div ref={resultRef} role="status" className="py-3">
             <h3 className="font-semibold">
               {report.error ? t.importer.stopped : report.cancelled ? t.importer.cancelled : t.importer.done}
             </h3>
@@ -185,7 +208,7 @@ export default function ImportSection() {
               <>
                 <h4 className="mt-3">{t.importer.notes(report.notes.length)}</h4>
                 <p className="text-muted text-[11px]">{t.importer.notesHint}</p>
-                {list(report.notes, (item) => item.text)}
+                {list(report.notes, (item) => item.text, 'en')}
               </>
             )}
           </div>
