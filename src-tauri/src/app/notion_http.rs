@@ -27,8 +27,22 @@ fn remote(e: impl std::fmt::Display) -> AppError {
 
 impl Http {
     pub fn new(token: String) -> AppResult<Self> {
+        // Every hop of a redirect is held to the rule the first address met: a file URL must
+        // not lead the app to a private address.
+        let redirects = reqwest::redirect::Policy::custom(|attempt| {
+            let url = attempt.url().as_str();
+            if attempt.previous().len() >= 5
+                || !url.starts_with("https://")
+                || !is_public_target(url)
+            {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        });
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(60))
+            .redirect(redirects)
             .build()
             .map_err(remote)?;
         Ok(Self {

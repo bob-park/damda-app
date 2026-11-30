@@ -53,7 +53,8 @@ pub struct Options {
 }
 
 /// One line of the result: which page, and what happened to it. For a skipped page `text` is
-/// a code the frontend words (`changedHere`, `elsewhere`); for a note it is a technical detail.
+/// a code the frontend words (`changedHere`, `elsewhere`, `trashed`); for a note it is a
+/// technical detail.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Item {
     pub page: String,
@@ -188,10 +189,13 @@ enum Child {
 
 enum State {
     New,
-    /// As the last import left it.
-    Unchanged,
+    /// As the last import left it; `edited_at` is the Notion edit time it was imported at.
+    Unchanged {
+        edited_at: Value,
+    },
     Edited,
     Elsewhere,
+    Trashed,
 }
 
 struct Walk<'a> {
@@ -249,19 +253,29 @@ impl Walk<'_> {
         });
     }
 
-    /// Records the outcome of one page or database. Three failures in a row end the import:
-    /// by then it is the token or the network, not the pages.
+    /// Records the outcome of one page or database. Three failures of Notion or the network in
+    /// a row end the import: by then it is the token or the connection, not the pages. A page
+    /// refused here (its parent kept elsewhere, say) does not count.
     fn settle(&mut self, label: &str, result: AppResult<()>) {
         match result {
             Ok(()) => self.failures = 0,
             Err(e) => {
                 self.note(label, format!("not imported: {e}"));
+                if !matches!(e, AppError::Remote(_)) {
+                    return;
+                }
                 self.failures += 1;
                 if self.failures >= 3 {
                     self.report.error = Some(e.to_string());
                 }
             }
         }
+    }
+
+    /// Whether the page is in the target workspace now (written, or already there).
+    fn present(&self, id: &str) -> bool {
+        let conn = self.db.lock().unwrap();
+        pages::get_meta(&conn, id).is_ok_and(|meta| meta.workspace_id == self.options.workspace_id)
     }
 
     fn state(&self, id: &str) -> AppResult<State> {
@@ -274,22 +288,38 @@ impl Walk<'_> {
         if meta.workspace_id != self.options.workspace_id {
             return Ok(State::Elsewhere);
         }
+        if meta.trashed_at.is_some() {
+            return Ok(State::Trashed);
+        }
         let page = pages::get(&conn, self.notes, id)?;
         let untouched = page
             .extra
             .get("notion")
             .is_some_and(|n| n["importedAt"] == page.updated_at);
         Ok(if untouched {
-            State::Unchanged
+            State::Unchanged {
+                edited_at: page.extra["notion"]["editedAt"].clone(),
+            }
         } else {
             State::Edited
         })
     }
 
     /// Whether to write this page, noting why not.
-    fn writable(&mut self, id: &str, title: &str) -> AppResult<bool> {
+    /// Whether to write this page, noting why not. A page that has not changed in Notion
+    /// since it was imported is not written again (nor are its files fetched again).
+    fn writable(&mut self, id: &str, title: &str, edited_at: &Value) -> AppResult<bool> {
+        let skip = |report: &mut Report, why: &str| {
+            report.skipped.push(Item {
+                page: title.to_owned(),
+                text: why.into(),
+            });
+            Ok(false)
+        };
         match self.state(id)? {
-            State::New | State::Unchanged => Ok(true),
+            State::New => Ok(true),
+            State::Unchanged { edited_at: was } => Ok(was != *edited_at),
+            State::Trashed => skip(&mut self.report, "trashed"),
             State::Edited if self.options.overwrite_edited => Ok(true),
             State::Edited => {
                 self.report.skipped.push(Item {
@@ -328,7 +358,15 @@ impl Walk<'_> {
                     found.push(Child::Database(id.to_owned()));
                     Vec::new()
                 }
-                _ if block["has_children"] == true => self.blocks(id, notes, found)?,
+                // What cannot be read (a synced block from a page this integration cannot
+                // see, say) is lost with a note; the rest of the page is still imported.
+                kind if block["has_children"] == true => match self.blocks(id, notes, found) {
+                    Ok(children) => children,
+                    Err(e) => {
+                        notes.add(format!("the contents of a {kind} could not be read: {e}"));
+                        Vec::new()
+                    }
+                },
                 _ => Vec::new(),
             };
             out.extend(convert::block(&block, children, notes));
@@ -350,10 +388,17 @@ impl Walk<'_> {
 
     /// Replaces the Notion-hosted files in `blocks` with attachments of the page. A file that
     /// cannot be stored leaves its name as text, never a reference to nothing.
-    fn store_files(&self, page_id: &str, blocks: &mut [Value], notes: &mut Notes) {
+    /// The names of the stored files are added to `stored`.
+    fn store_files(
+        &self,
+        page_id: &str,
+        blocks: &mut [Value],
+        notes: &mut Notes,
+        stored: &mut Vec<String>,
+    ) {
         for block in blocks {
             if let Some(children) = block["children"].as_array_mut() {
-                self.store_files(page_id, children, notes);
+                self.store_files(page_id, children, notes, stored);
             }
             if block["props"][convert::DOWNLOAD] != true {
                 continue;
@@ -371,6 +416,7 @@ impl Walk<'_> {
                         "url".into(),
                         json!(format!("attachment://{page_id}/{file}")),
                     );
+                    stored.push(file);
                 }
                 Err(e) => {
                     notes.add(format!("file “{name}” could not be stored: {e}"));
@@ -406,6 +452,10 @@ impl Walk<'_> {
         let mut found = Vec::new();
         let result = self.page_inner(id, parent, row, known, &mut found);
         self.settle(id, result);
+        // Under a page that is not here (kept elsewhere, or not written), nothing can go.
+        if !self.present(id) {
+            return;
+        }
         for child in found {
             match child {
                 Child::Page(child) => self.page(&child, Some(id), None, None),
@@ -440,15 +490,19 @@ impl Walk<'_> {
         let mut notes = Notes::default();
         // Read even when the page itself is kept as it is: its subpages may be new.
         let mut content = self.blocks(id, &mut notes, found)?;
-        if self.writable(id, &title)? {
-            self.store_files(id, &mut content, &mut notes);
+        if self.writable(id, &title, &object["last_edited_time"])? {
+            let mut stored = Vec::new();
+            self.store_files(id, &mut content, &mut notes, &mut stored);
             let cover = &object["cover"];
             let cover = match cover["file"]["url"]
                 .as_str()
                 .or(cover["external"]["url"].as_str())
             {
                 Some(url) => match self.fetch(id, "cover.jpg", url) {
-                    Ok(file) => Some(file),
+                    Ok(file) => {
+                        stored.push(file.clone());
+                        Some(file)
+                    }
                     Err(e) => {
                         notes.add(format!("the cover could not be stored: {e}"));
                         None
@@ -477,6 +531,16 @@ impl Walk<'_> {
                 &self.options.workspace_id,
                 page,
             )?;
+            // The files of the version this one replaced. Only an import writes them, and
+            // only an unchanged page (or one the user agreed to overwrite) gets here.
+            if let Err(e) = pages::import_retain_attachments(
+                self.notes,
+                &self.options.workspace_id,
+                id,
+                &stored,
+            ) {
+                notes.add(format!("old files could not be removed: {e}"));
+            }
             self.report.pages += 1;
             (self.progress)(self.report.pages, &title);
         }
@@ -495,6 +559,9 @@ impl Walk<'_> {
         let mut defs = Vec::new();
         let result = self.database_inner(id, parent, &mut defs, &mut rows);
         self.settle(id, result);
+        if !self.present(id) {
+            return;
+        }
         for row in rows {
             if let Some(row_id) = row["id"].as_str() {
                 self.page(row_id, Some(id), Some(&defs), Some(&row));
@@ -550,7 +617,7 @@ impl Walk<'_> {
             views.push(json!({ "id": "table", "name": "Table", "type": "table", "visible": visible, "filters": [], "sorts": [] }));
         }
         *rows = posted(self.api, &format!("data_sources/{source}/query"))?;
-        if self.writable(id, &title)? {
+        if self.writable(id, &title, &object["last_edited_time"])? {
             let (created_at, updated_at) = Self::times(&object);
             let page = Imported {
                 id: id.to_owned(),
@@ -620,7 +687,7 @@ mod tests {
             self.answers
                 .get(path)
                 .cloned()
-                .ok_or_else(|| AppError::InvalidInput(format!("404 {path}")))
+                .ok_or_else(|| AppError::Remote(format!("404 {path}")))
         }
     }
 
@@ -641,7 +708,7 @@ mod tests {
             self.files
                 .get(url)
                 .cloned()
-                .ok_or_else(|| AppError::InvalidInput("download failed".into()))
+                .ok_or_else(|| AppError::Remote("download failed".into()))
         }
     }
 
@@ -914,9 +981,13 @@ mod tests {
             &format!("blocks/{SUB}/children"),
             list(json!([para("b3", "inside, edited in Notion")])),
         );
+        let mut sub = npage(SUB, "Sub");
+        sub["last_edited_time"] = json!("2026-02-01T00:00:00.000Z");
+        api.on(&format!("pages/{SUB}"), sub);
         let report = home.import(&api, &[(ROOT, RootKind::Page)], false);
 
-        assert_eq!((report.pages, report.skipped.len()), (2, 0));
+        // Only the page that changed in Notion is written again.
+        assert_eq!((report.pages, report.skipped.len()), (1, 0));
         assert_eq!(home.ids(), before);
         assert_eq!(
             home.page(SUB).content[0]["content"][0]["text"],
@@ -939,7 +1010,7 @@ mod tests {
 
         let report = home.import(&api, &[(ROOT, RootKind::Page)], false);
 
-        assert_eq!(report.pages, 1);
+        assert_eq!(report.pages, 0);
         assert_eq!(
             report.skipped,
             vec![Item {
@@ -950,7 +1021,7 @@ mod tests {
         assert_eq!(home.page(SUB).title, "Renamed here");
 
         let report = home.import(&api, &[(ROOT, RootKind::Page)], true);
-        assert_eq!((report.pages, report.skipped.len()), (2, 0));
+        assert_eq!((report.pages, report.skipped.len()), (1, 0));
         assert_eq!(home.page(SUB).title, "Sub");
     }
 
@@ -986,7 +1057,8 @@ mod tests {
         assert_eq!(home.page(ROOT).content.as_array().unwrap().len(), 3);
         // Running it again finishes the job.
         let again = home.import(&api, &[(ROOT, RootKind::Page)], false);
-        assert_eq!((again.pages, again.cancelled), (2, false));
+        assert_eq!((again.pages, again.cancelled), (1, false));
+        assert_eq!(home.ids(), vec![ROOT, SUB]);
     }
 
     #[test]
@@ -1002,7 +1074,7 @@ mod tests {
             report.notes,
             vec![Item {
                 page: "Root".into(),
-                text: "file “shot.png” could not be stored: invalid input: download failed".into()
+                text: "file “shot.png” could not be stored: download failed".into()
             }]
         );
         let root = home.page(ROOT);
@@ -1104,5 +1176,148 @@ mod tests {
         let titles: Vec<String> = roots(&api).unwrap().into_iter().map(|r| r.title).collect();
 
         assert_eq!(titles, vec!["One", "Two"]);
+    }
+
+    fn attachment_files(home: &Home, page: &str) -> usize {
+        let dir = workspaces::store::dir_of(home.dir.path(), &home.ws)
+            .unwrap()
+            .join("attachments")
+            .join(page);
+        std::fs::read_dir(dir).map(|d| d.count()).unwrap_or(0)
+    }
+
+    #[test]
+    fn an_unchanged_page_is_not_rewritten_and_a_changed_one_leaves_no_old_files() {
+        let home = home();
+        let mut api = tree();
+        home.import(&api, &[(ROOT, RootKind::Page)], false);
+        assert_eq!(attachment_files(&home, ROOT), 1);
+
+        let again = home.import(&api, &[(ROOT, RootKind::Page)], false);
+        assert_eq!(again.pages, 0);
+        assert_eq!(attachment_files(&home, ROOT), 1);
+
+        let mut root = npage(ROOT, "Root");
+        root["last_edited_time"] = json!("2026-02-01T00:00:00.000Z");
+        api.on(&format!("pages/{ROOT}"), root);
+        let changed = home.import(&api, &[(ROOT, RootKind::Page)], false);
+        assert_eq!(changed.pages, 1);
+        // The image was stored again for the new version; the old copy is gone.
+        assert_eq!(attachment_files(&home, ROOT), 1);
+        let url = home.page(ROOT).content[1]["props"]["url"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let file = url.rsplit('/').next().unwrap().to_owned();
+        let dir = workspaces::store::dir_of(home.dir.path(), &home.ws)
+            .unwrap()
+            .join("attachments")
+            .join(ROOT);
+        assert!(dir.join(file).exists());
+    }
+
+    #[test]
+    fn a_subtree_trashed_here_stays_in_the_trash() {
+        let home = home();
+        let api = tree();
+        home.import(&api, &[(ROOT, RootKind::Page)], false);
+        pages::trash(&home.db.lock().unwrap(), home.dir.path(), ROOT).unwrap();
+
+        let report = home.import(&api, &[(ROOT, RootKind::Page)], false);
+
+        assert_eq!((report.pages, report.error.as_deref()), (0, None));
+        assert_eq!(report.notes, vec![]);
+        let trashed = |page: &str| Item {
+            page: page.into(),
+            text: "trashed".into(),
+        };
+        assert_eq!(report.skipped, vec![trashed("Root"), trashed("Sub")]);
+        assert!(home.page(ROOT).trashed_at.is_some());
+    }
+
+    #[test]
+    fn new_pages_under_a_page_kept_elsewhere_do_not_stop_the_import() {
+        let home = home();
+        let mut api = tree();
+        home.import(&api, &[(ROOT, RootKind::Page)], false);
+        let other = workspaces::create(&home.db.lock().unwrap(), home.dir.path(), "Other").unwrap();
+        // Three new subpages in Notion, under a page that lives in the first workspace.
+        let mut blocks = vec![];
+        for n in 1..=3 {
+            let id = format!("eeeeeeee-0000-4000-8000-00000000000{n}");
+            blocks.push(json!({ "object": "block", "id": id, "type": "child_page",
+                "has_children": false, "child_page": { "title": "New" } }));
+            api.on(&format!("pages/{id}"), npage(&id, "New"));
+            api.on(&format!("blocks/{id}/children"), list(json!([])));
+        }
+        api.on(&format!("blocks/{ROOT}/children"), list(json!(blocks)));
+        let lone = "eeeeeeee-0000-4000-8000-000000000009";
+        api.on(&format!("pages/{lone}"), npage(lone, "Lone"));
+        api.on(&format!("blocks/{lone}/children"), list(json!([])));
+        let root = |id: &str| Root {
+            id: id.into(),
+            kind: RootKind::Page,
+            title: String::new(),
+            icon: None,
+        };
+        let options = Options {
+            workspace_id: other.id.clone(),
+            roots: vec![root(ROOT), root(lone)],
+            overwrite_edited: false,
+        };
+
+        let report = run(
+            &api,
+            &home.db,
+            home.dir.path(),
+            &options,
+            &AtomicBool::new(false),
+            &|_, _| {},
+        );
+
+        assert_eq!(report.error, None);
+        assert_eq!(report.pages, 1);
+        assert_eq!(
+            report.skipped,
+            vec![Item {
+                page: "Root".into(),
+                text: "elsewhere".into()
+            }]
+        );
+    }
+
+    #[test]
+    fn an_unreadable_child_listing_loses_only_that_block() {
+        let home = home();
+        let mut api = tree();
+        api.on(
+            &format!("blocks/{ROOT}/children"),
+            list(json!([
+                para("b1", "hello"),
+                { "object": "block", "id": "sb", "type": "synced_block", "has_children": true,
+                  "synced_block": { "synced_from": { "block_id": "x" } } },
+                para("b4", "after"),
+            ])),
+        );
+
+        let report = home.import(&api, &[(ROOT, RootKind::Page)], false);
+
+        assert_eq!(report.pages, 1);
+        let content = home.page(ROOT).content;
+        let texts: Vec<&str> = content
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|b| b["content"][0]["text"].as_str())
+            .collect();
+        assert_eq!(texts, vec!["hello", "after"]);
+        assert_eq!(report.notes.len(), 1);
+        assert!(
+            report.notes[0]
+                .text
+                .starts_with("the contents of a synced_block could not be read"),
+            "{:?}",
+            report.notes
+        );
     }
 }

@@ -145,6 +145,16 @@ pub fn import_attachment(
     )
 }
 
+/// After an import rewrote a page: removes the files of its previous version.
+pub fn import_retain_attachments(
+    notes: &Path,
+    ws_id: &str,
+    page_id: &str,
+    keep: &[String],
+) -> AppResult<()> {
+    attachments::retain(&workspaces::store::dir_of(notes, ws_id)?, page_id, keep)
+}
+
 /// Makes the index of one workspace equal to its page files. Returns the number of pages.
 pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize> {
     let root = workspaces::store::dir_of(notes, ws_id)?;

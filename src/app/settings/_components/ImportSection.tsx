@@ -200,7 +200,11 @@ export default function ImportSection() {
               <>
                 <h4 className="mt-3">{t.importer.skipped(report.skipped.length)}</h4>
                 {list(report.skipped, (item) =>
-                  item.text === 'elsewhere' ? t.importer.reasons.elsewhere : t.importer.reasons.changedHere,
+                  item.text === 'elsewhere'
+                    ? t.importer.reasons.elsewhere
+                    : item.text === 'trashed'
+                      ? t.importer.reasons.trashed
+                      : t.importer.reasons.changedHere,
                 )}
               </>
             )}

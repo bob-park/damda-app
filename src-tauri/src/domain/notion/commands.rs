@@ -54,6 +54,18 @@ pub fn notion_import(
     import.cancel.store(false, Ordering::SeqCst);
     let cancel = import.cancel.clone();
     std::thread::spawn(move || {
+        // Cleared however the thread ends, even by a panic: otherwise no import could start
+        // again until the app restarts.
+        struct Running(AppHandle);
+        impl Drop for Running {
+            fn drop(&mut self) {
+                self.0
+                    .state::<ImportState>()
+                    .running
+                    .store(false, Ordering::SeqCst);
+            }
+        }
+        let running = Running(app.clone());
         let state = app.state::<AppState>();
         let options = Options {
             workspace_id,
@@ -77,9 +89,7 @@ pub fn notion_import(
                 ..Report::default()
             },
         };
-        app.state::<ImportState>()
-            .running
-            .store(false, Ordering::SeqCst);
+        drop(running);
         let _ = app.emit(IMPORT_DONE, report);
         // Every window refetches: the page lists changed under them.
         let _ = app.emit(STORAGE_CHANGED, ());

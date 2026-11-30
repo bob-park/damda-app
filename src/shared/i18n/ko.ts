@@ -264,7 +264,7 @@ export const ko: Dict = {
     stopped: '오류가 거듭되어 가져오기를 멈췄어요',
     imported: (count: number) => `${count}페이지를 가져왔어요. 이어서 하거나 새로 고치려면 다시 실행하세요.`,
     skipped: (count: number) => `그대로 둔 페이지 (${count})`,
-    reasons: { changedHere: 'Damda에서 고침', elsewhere: '이미 다른 워크스페이스에 있음' },
+    reasons: { changedHere: 'Damda에서 고침', elsewhere: '이미 다른 워크스페이스에 있음', trashed: '휴지통에 있음' },
     notes: (count: number) => `다르게 옮겼거나 옮기지 못한 것 (${count})`,
     notesHint: '가져오기 과정의 기술 정보예요(영어).',
   },

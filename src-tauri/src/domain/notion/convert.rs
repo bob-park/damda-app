@@ -55,7 +55,17 @@ pub fn page_id_of_link(href: &str) -> Option<String> {
             path
         }
     };
-    let path = path.split(['?', '#']).next()?.replace('-', "");
+    // A page opened beside its database (`?p=<page>`) is that page, not the database.
+    let peek = path.split_once('?').and_then(|(_, query)| {
+        query
+            .split(['&', '#'])
+            .find_map(|pair| pair.strip_prefix("p="))
+    });
+    let path = match peek {
+        Some(page) => page.to_owned(),
+        None => path.split(['?', '#']).next()?.to_owned(),
+    }
+    .replace('-', "");
     let tail = path.get(path.len().checked_sub(32)?..)?;
     tail.chars()
         .all(|c| c.is_ascii_hexdigit())
@@ -127,13 +137,71 @@ pub fn plain(rich_text: &Value) -> String {
         .collect()
 }
 
-fn language(notion: &str) -> String {
-    match notion.to_lowercase().as_str() {
-        "plain text" => "text".into(),
-        "shell" => "bash".into(),
-        "c++" => "cpp".into(),
-        "c#" => "csharp".into(),
-        other => other.into(),
+/// The languages the editor's code block lists (`@blocknote/code-block` 0.57), with the names
+/// it also accepts. The editor refuses to open a page whose code block names any other.
+const LANGUAGES: &[(&str, &[&str])] = &[
+    ("text", &["plain text", "txt", "plain"]),
+    ("c", &[]),
+    ("cpp", &["c++"]),
+    ("css", &[]),
+    ("glsl", &[]),
+    ("graphql", &["gql"]),
+    ("haml", &[]),
+    ("html", &[]),
+    ("java", &[]),
+    ("javascript", &["js"]),
+    ("json", &[]),
+    ("jsonc", &[]),
+    ("jsonl", &[]),
+    ("jsx", &[]),
+    ("julia", &["jl"]),
+    ("less", &[]),
+    ("markdown", &["md"]),
+    ("mdx", &[]),
+    ("php", &[]),
+    ("postcss", &[]),
+    ("pug", &["jade"]),
+    ("python", &["py"]),
+    ("r", &[]),
+    ("regexp", &["regex"]),
+    ("sass", &[]),
+    ("scss", &[]),
+    ("shellscript", &["shell", "bash", "sh", "zsh"]),
+    ("sql", &[]),
+    ("svelte", &[]),
+    ("typescript", &["ts"]),
+    ("vue", &[]),
+    ("vue-html", &[]),
+    ("wasm", &["webassembly"]),
+    ("wgsl", &[]),
+    ("xml", &[]),
+    ("yaml", &["yml"]),
+    ("tsx", &["typescriptreact"]),
+    ("haskell", &["hs"]),
+    ("csharp", &["c#", "cs"]),
+    ("latex", &[]),
+    ("lua", &[]),
+    ("mermaid", &["mmd"]),
+    ("ruby", &["rb"]),
+    ("rust", &["rs"]),
+    ("scala", &[]),
+    ("swift", &[]),
+    ("kotlin", &["kt", "kts"]),
+    ("objective-c", &["objc"]),
+];
+
+/// A Notion code language as one the editor lists; any other becomes plain text and is noted.
+fn language(notion: &str, notes: &mut Notes) -> &'static str {
+    let wanted = notion.to_lowercase();
+    let found = LANGUAGES
+        .iter()
+        .find(|(key, aliases)| *key == wanted || aliases.contains(&wanted.as_str()));
+    match found {
+        Some((key, _)) => key,
+        None => {
+            notes.add(format!("code language “{notion}” → text"));
+            "text"
+        }
     }
 }
 
@@ -196,7 +264,7 @@ pub fn block(block: &Value, children: Vec<Value>, notes: &mut Notes) -> Vec<Valu
             children,
         )],
         "code" => {
-            let code = json!({ "type": "codeBlock", "props": { "language": language(body["language"].as_str().unwrap_or("plain text")) },
+            let code = json!({ "type": "codeBlock", "props": { "language": language(body["language"].as_str().unwrap_or("plain text"), notes) },
                 "content": [styled(&plain(&body["rich_text"]), json!({}))] });
             leaf(code, children)
         }
@@ -712,13 +780,29 @@ mod tests {
         );
         for (from, to) in [
             ("plain text", "text"),
-            ("shell", "bash"),
+            ("shell", "shellscript"),
+            ("bash", "shellscript"),
             ("c++", "cpp"),
             ("c#", "csharp"),
             ("JavaScript", "javascript"),
+            ("objective-c", "objective-c"),
+            ("webassembly", "wasm"),
+            ("markdown", "markdown"),
         ] {
             assert_eq!(code(from)["props"]["language"], to, "{from}");
         }
+        // The editor refuses to open a page with a language it does not list: plain text, noted.
+        let mut notes = Notes::default();
+        let go = block(
+            &nblock(
+                "code",
+                json!({ "rich_text": [text("x")], "language": "go" }),
+            ),
+            vec![],
+            &mut notes,
+        );
+        assert_eq!(go[0]["props"]["language"], "text");
+        assert_eq!(notes.0, vec!["code language “go” → text"]);
     }
 
     #[test]
@@ -897,6 +981,10 @@ mod tests {
             None
         );
         assert_eq!(page_id_of_link("https://www.notion.so/pricing"), None);
+        // A page opened beside its database: the page, not the database.
+        let db = "1111111122224333844455555555555a";
+        let peek = format!("https://www.notion.so/{db}?v=abc&p={compact}&pm=s");
+        assert_eq!(page_id_of_link(&peek).as_deref(), Some(PAGE));
 
         let rich = json!([
             { "type": "text", "text": { "content": "see", "link": { "url": format!("/{compact}") } }, "plain_text": "see", "href": format!("/{compact}"),

@@ -74,6 +74,23 @@ pub fn path(ws_dir: &Path, page_id: &str, file: &str) -> AppResult<PathBuf> {
     Ok(page_dir(ws_dir, page_id)?.join(file))
 }
 
+/// Deletes the attachments of a page that are not in `keep`. Nothing stored is not an error.
+pub fn retain(ws_dir: &Path, page_id: &str, keep: &[String]) -> AppResult<()> {
+    let entries = match fs::read_dir(page_dir(ws_dir, page_id)?) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if is_stored_name(&name) && !keep.contains(&name) {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Deletes every attachment of a page. Nothing stored is not an error.
 pub fn remove_all(ws_dir: &Path, page_id: &str) -> AppResult<()> {
     match fs::remove_dir_all(page_dir(ws_dir, page_id)?) {

@@ -263,7 +263,7 @@ export const en = {
     imported: (count: number) =>
       `${count} ${count === 1 ? 'page' : 'pages'} imported. Run it again to continue or refresh.`,
     skipped: (count: number) => `Left as they are (${count})`,
-    reasons: { changedHere: 'changed in Damda', elsewhere: 'already in another workspace' },
+    reasons: { changedHere: 'changed in Damda', elsewhere: 'already in another workspace', trashed: 'in the trash' },
     notes: (count: number) => `Moved differently or not at all (${count})`,
     notesHint: 'Technical details from the import, in English.',
   },
