@@ -19,7 +19,7 @@ The spec covers several subsystems. Each gets its own plan, written when the pre
 | **1** | **Foundation (this file)** | 5.1, 5.2, 5.3, 5.6 (partly), 5.9 (partly) |
 | 2 | [Workspaces, attachments and page tools](./2026-11-30-notes-app-2-page-tools.md): workspaces, images, files, covers, bookmarks, callout / TOC / sub-page blocks, page links, tags, search, trash, tray "New page" | 5.1, 5.2, 5.6, 5.9 |
 | 3 | [Databases](./2026-11-30-notes-app-3-databases.md): properties, table / list / board views, filter, sort, inline database block | 5.2, 5.7 |
-| 4 | iCloud: folder mode, watcher, conflicts, pre-overwrite backups, settings section, live status row | 5.3–5.5 |
+| 4 | [iCloud](./2026-11-30-notes-app-4-icloud.md): folder mode, change polling, conflicts, pre-overwrite backups, settings section, live status row | 5.3–5.5 |
 | 5 | Notion import | 5.8 |
 | 6 | App and tray icons | 5.9 |
 
