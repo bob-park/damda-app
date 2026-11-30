@@ -205,6 +205,10 @@ export const ko: Dict = {
     tags: '태그로 좁히기',
     tagOn: (name: string) => `“${name}” 태그로 좁히기 해제`,
     tagOff: (name: string) => `“${name}” 태그로 좁히기`,
+    tagResults: '태그',
+    pageResults: '페이지',
+    tagNarrow: '이 태그로 좁히기',
+    tagChosen: '이 태그로 좁히는 중',
   },
   trash: {
     title: '휴지통',

@@ -7,6 +7,7 @@ import { useTags } from '@/domain/tags/queries/tags';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { displayTitle } from '@/utils/pageTree';
+import { matchingTags } from '@/utils/searchTags';
 
 import cx from 'classnames';
 
@@ -14,7 +15,8 @@ const DEBOUNCE_MS = 150;
 
 /**
  * The one search of the app (⌘K, the rail button, the sidebar field, a tag chip). Finds pages
- * of the current workspace by title and body, narrowed by the tags chosen under the input.
+ * of the current workspace by title, body and tag name, narrowed by the tags chosen under the
+ * input. Tags whose name matches are results too: choosing one narrows the search to it.
  */
 export default function SearchDialog() {
   // ref
@@ -38,8 +40,19 @@ export default function SearchDialog() {
   const tagIds = search?.tagIds ?? [];
   const { tags } = useTags();
   const { hits } = useSearch(query, tagIds);
-  const index = Math.min(active, Math.max(hits.length - 1, 0));
-  const activeId = hits[index]?.page.id;
+
+  // memorize
+  // Tags answer at once (they are already here); pages after the typing pause.
+  const tagHits = matchingTags(tags, text);
+  const total = tagHits.length + hits.length;
+  const index = Math.min(active, Math.max(total - 1, 0));
+  const optionId = (i: number) =>
+    i < tagHits.length
+      ? `search-tag-${tagHits[i].id}`
+      : hits[i - tagHits.length]
+        ? `search-hit-${hits[i - tagHits.length].page.id}`
+        : undefined;
+  const activeId = optionId(index);
 
   // useEffect
   useEffect(() => {
@@ -55,7 +68,7 @@ export default function SearchDialog() {
   useEffect(() => {
     // Keep the highlighted result in view while the arrow keys move through a long list.
     if (activeId) {
-      document.getElementById(`search-hit-${activeId}`)?.scrollIntoView({ block: 'nearest' });
+      document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
     }
   }, [activeId]);
 
@@ -80,13 +93,29 @@ export default function SearchDialog() {
     handleClose();
   };
 
+  /** Narrows the search to the tag and starts over with an empty field. */
+  const handleChooseTag = (id: string) => {
+    if (!tagIds.includes(id)) {
+      toggleSearchTag(id);
+    }
+
+    setText('');
+    setQuery('');
+    setActive(0);
+  };
+
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(hits.length, 1));
-    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && hits[index]) {
+      setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + total) % Math.max(total, 1));
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && index < total) {
       e.preventDefault();
-      handleOpen(hits[index].page.id, e.metaKey);
+
+      if (index < tagHits.length) {
+        handleChooseTag(tagHits[index].id);
+      } else {
+        handleOpen(hits[index - tagHits.length].page.id, e.metaKey);
+      }
     }
   };
 
@@ -111,9 +140,9 @@ export default function SearchDialog() {
           <input
             autoFocus
             role="combobox"
-            aria-expanded={hits.length > 0}
+            aria-expanded={total > 0}
             aria-controls="search-results"
-            aria-activedescendant={hits[index] ? `search-hit-${hits[index].page.id}` : undefined}
+            aria-activedescendant={activeId}
             aria-label={t.search.placeholder}
             placeholder={t.search.placeholder}
             value={text}
@@ -153,39 +182,72 @@ export default function SearchDialog() {
             aria-label={t.search.results}
             className="min-h-0 overflow-y-auto p-1.5"
           >
-            {hits.map((hit, i) => (
+            {tagHits.length > 0 && (
+              <li role="presentation" className="text-muted px-2.5 pt-1 pb-0.5 text-[11px] font-semibold">
+                {t.search.tagResults}
+              </li>
+            )}
+            {tagHits.map((tag, i) => (
               <li
-                key={hit.page.id}
-                id={`search-hit-${hit.page.id}`}
+                key={tag.id}
+                id={`search-tag-${tag.id}`}
                 role="option"
                 aria-selected={i === index}
-                className={cx('flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2', {
+                aria-label={t.search.tagOff(tag.name)}
+                className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5', {
                   'bg-accent-subtle': i === index,
                 })}
                 onMouseMove={() => setActive(i)}
-                onClick={(e) => handleOpen(hit.page.id, e.metaKey)}
+                onClick={() => handleChooseTag(tag.id)}
               >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
-                  <PageIcon page={hit.page} size={15} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold" title={displayTitle(hit.page.title, t.pages.untitled)}>
-                    {displayTitle(hit.page.title, t.pages.untitled)}
-                  </span>
-                  {hit.snippet && (
-                    // Muted text falls under 4.5:1 on the selected row's tint.
-                    <span
-                      title={hit.snippet}
-                      className={cx('truncate text-[12px]', i === index ? 'text-base-content' : 'text-muted')}
-                    >
-                      {hit.snippet}
-                    </span>
-                  )}
+                <TagChip tag={tag} />
+                <span className={cx('text-[12px]', i === index ? 'text-base-content' : 'text-muted')}>
+                  {tagIds.includes(tag.id) ? t.search.tagChosen : t.search.tagNarrow}
                 </span>
               </li>
             ))}
+            {tagHits.length > 0 && hits.length > 0 && (
+              <li role="presentation" className="text-muted px-2.5 pt-2 pb-0.5 text-[11px] font-semibold">
+                {t.search.pageResults}
+              </li>
+            )}
+            {hits.map((hit, n) => {
+              const i = tagHits.length + n;
+
+              return (
+                <li
+                  key={hit.page.id}
+                  id={`search-hit-${hit.page.id}`}
+                  role="option"
+                  aria-selected={i === index}
+                  className={cx('flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2', {
+                    'bg-accent-subtle': i === index,
+                  })}
+                  onMouseMove={() => setActive(i)}
+                  onClick={(e) => handleOpen(hit.page.id, e.metaKey)}
+                >
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+                    <PageIcon page={hit.page} size={15} />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-semibold" title={displayTitle(hit.page.title, t.pages.untitled)}>
+                      {displayTitle(hit.page.title, t.pages.untitled)}
+                    </span>
+                    {hit.snippet && (
+                      // Muted text falls under 4.5:1 on the selected row's tint.
+                      <span
+                        title={hit.snippet}
+                        className={cx('truncate text-[12px]', i === index ? 'text-base-content' : 'text-muted')}
+                      >
+                        {hit.snippet}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
-          {hits.length === 0 && (
+          {total === 0 && (
             <p className="text-muted px-4 pt-1 pb-4">
               {query.trim() === '' && tagIds.length === 0 ? t.search.hint : t.search.empty(query.trim())}
             </p>

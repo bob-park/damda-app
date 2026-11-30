@@ -204,6 +204,10 @@ export const en = {
     tags: 'Narrow by tag',
     tagOn: (name: string) => `Stop narrowing by “${name}”`,
     tagOff: (name: string) => `Narrow by “${name}”`,
+    tagResults: 'Tags',
+    pageResults: 'Pages',
+    tagNarrow: 'Narrow to this tag',
+    tagChosen: 'Narrowed to this tag',
   },
   trash: {
     title: 'Trash',
