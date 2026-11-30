@@ -10,7 +10,31 @@ import SettingSection from '@/shared/components/settings/SettingSection';
 import Switch from '@/shared/components/settings/Switch';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
+import cx from 'classnames';
+
 const FIELD = 'border-base-300 bg-base-100 placeholder:text-muted min-w-0 rounded-xl border px-3 py-2';
+
+type StepState = 'done' | 'now' | 'stopped' | 'waiting';
+
+/** One step of the import: a mark for its state, then its words. */
+function Step({ state, children }: { state: StepState; children: React.ReactNode }) {
+  return (
+    <li className={cx('flex items-center gap-2', state === 'waiting' ? 'text-muted' : 'text-base-content')}>
+      <span
+        aria-hidden="true"
+        className={cx('flex size-4 shrink-0 items-center justify-center rounded-full border-2 text-[10px]', {
+          'border-primary bg-primary text-primary-content': state === 'done',
+          'border-primary border-t-transparent motion-safe:animate-spin': state === 'now',
+          'border-error bg-error text-error-content': state === 'stopped',
+          'border-base-300': state === 'waiting',
+        })}
+      >
+        {state === 'done' ? '✓' : state === 'stopped' ? '!' : ''}
+      </span>
+      <span className={cx({ 'font-semibold': state === 'now' })}>{children}</span>
+    </li>
+  );
+}
 
 /** Brings pages and databases over from Notion. The token stays in this component's state. */
 export default function ImportSection() {
@@ -22,6 +46,8 @@ export default function ImportSection() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [workspaceId, setWorkspaceId] = useState<string>();
   const [overwriteEdited, setOverwriteEdited] = useState(false);
+  // How many pages and databases the running (or last) import started from.
+  const [startedWith, setStartedWith] = useState<number>();
 
   // hooks
   const { t } = useI18n();
@@ -51,9 +77,16 @@ export default function ImportSection() {
     }
   }, [report]);
 
+  // Where the import stands. When it has finished well, everything found was done.
+  const finishedWell = report !== undefined && !report.cancelled && !report.error;
+  const done = finishedWell ? (progress?.found ?? report.pages) : (progress?.done ?? 0);
+  const found = progress?.found ?? done;
+  const finishedTitle = report?.error ? t.importer.stopped : report?.cancelled ? t.importer.cancelled : t.importer.done;
+
   // handle
   const handleImport = () => {
     if (roots && target) {
+      setStartedWith(chosen.length);
       startImport({
         token,
         workspaceId: target,
@@ -167,22 +200,50 @@ export default function ImportSection() {
                   onChange={setOverwriteEdited}
                 />
               </SettingRow>
-              <SettingRow
-                label={
-                  isRunning
-                    ? t.importer.running(progress?.done ?? 0, progress?.found ?? 0)
-                    : t.importer.ready(chosen.length)
-                }
-                hint={isRunning ? progress?.current : undefined}
-              >
-                {isRunning ? (
-                  <Button onClick={cancelImport}>{t.importer.cancel}</Button>
-                ) : (
+              {(isRunning || (report && startedWith !== undefined)) && (
+                <div className="border-divider border-b py-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold">{isRunning ? t.importer.importing : finishedTitle}</h3>
+                    {isRunning && <Button onClick={cancelImport}>{t.importer.cancel}</Button>}
+                  </div>
+                  <ol className="mt-2.5 flex flex-col gap-1.5 text-[12px]">
+                    <Step state="done">{t.importer.stepCheck(startedWith ?? 0)}</Step>
+                    <Step state={isRunning ? 'now' : finishedWell ? 'done' : 'stopped'}>
+                      {t.importer.stepImport}{' '}
+                      <span className="tabular-nums">
+                        {done} / {found}
+                      </span>
+                      {isRunning && <span className="text-muted font-normal"> · {t.importer.stillFinding}</span>}
+                    </Step>
+                    <Step state={finishedWell ? 'done' : 'waiting'}>{t.importer.stepFinish}</Step>
+                  </ol>
+                  <div
+                    role="progressbar"
+                    aria-label={t.importer.stepImport}
+                    aria-valuemin={0}
+                    aria-valuemax={found}
+                    aria-valuenow={done}
+                    className="bg-base-300 mt-3 h-1.5 overflow-hidden rounded-full"
+                  >
+                    <div
+                      className="bg-primary h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-(--ease-out-quint)"
+                      style={{ width: `${found > 0 ? Math.round((done / found) * 100) : 0}%` }}
+                    />
+                  </div>
+                  {isRunning && (
+                    <p className="text-muted mt-1.5 truncate text-[11px]" title={progress?.current}>
+                      {progress?.current || '…'}
+                    </p>
+                  )}
+                </div>
+              )}
+              {!isRunning && (
+                <SettingRow label={t.importer.ready(chosen.length)}>
                   <Button disabled={chosen.length === 0 || !target} onClick={handleImport}>
                     {t.importer.start}
                   </Button>
-                )}
-              </SettingRow>
+                </SettingRow>
+              )}
               {startError && (
                 <p role="alert" className="text-error pb-3 text-[12px] break-words">
                   {explain(startError)}
