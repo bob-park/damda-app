@@ -273,6 +273,8 @@ export const ko: Dict = {
     nothingFound:
       '이 통합이 볼 수 있는 페이지가 아직 없어요. 페이지의 ••• › 연결에서 통합을 추가한 뒤 다시 찾아 주세요.',
     choose: '가져올 것',
+    selectAll: '전체 선택',
+    deselectAll: '전체 해제',
     kinds: { page: '페이지', database: '데이터베이스' },
     into: '가져올 워크스페이스',
     overwrite: '여기서 고친 페이지도 바꾸기',

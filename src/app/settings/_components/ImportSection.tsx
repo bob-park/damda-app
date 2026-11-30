@@ -152,6 +152,13 @@ export default function ImportSection() {
           ) : (
             <fieldset className="border-divider min-w-0 border-b py-3" disabled={isRunning}>
               <legend className="font-semibold">{t.importer.choose}</legend>
+              <button
+                type="button"
+                className="text-primary hover:bg-accent-subtle mt-1 cursor-pointer rounded-md px-1.5 py-0.5 text-[12px] font-semibold"
+                onClick={() => setChosen(chosen.length === roots.length ? [] : roots.map((root) => root.id))}
+              >
+                {chosen.length === roots.length ? t.importer.deselectAll : t.importer.selectAll}
+              </button>
               <ul>
                 {roots.map((root) => (
                   <li key={root.id}>

@@ -271,6 +271,8 @@ export const en = {
     failed: 'Couldn’t reach Notion. Check the connection and try again.',
     nothingFound: 'This integration can’t see any page yet. Add it to a page under ••• › Connections, then look again.',
     choose: 'What to import',
+    selectAll: 'Select all',
+    deselectAll: 'Deselect all',
     kinds: { page: 'Page', database: 'Database' },
     into: 'Import into',
     overwrite: 'Replace pages changed here',
