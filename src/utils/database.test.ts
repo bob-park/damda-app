@@ -71,16 +71,19 @@ const view = (change: Partial<ViewDef>): ViewDef => ({ ...db.views[0], ...change
 const ctx = { tags, locale: 'en' };
 const ids = (rows: RowLike[]) => rows.map((r) => r.id);
 
-test('defaultDatabase has a title, a tags property and one table view showing both', () => {
+test('defaultDatabase has a title, a tags multi-select with no options yet, and one table showing both', () => {
   const made = defaultDatabase({ title: 'Name', tags: 'Tags', view: 'Table' }, newId);
 
   assert.deepEqual(
     made.properties.map((p) => [p.id, p.type, p.name]),
     [
       ['title', 'title', 'Name'],
-      ['tags', 'tags', 'Tags'],
+      ['tags', 'multiSelect', 'Tags'],
     ],
   );
+  assert.deepEqual(made.properties[1].options, []);
+  // Like any other column it can be removed now; only the title stays.
+  assert.equal(removeProperty(made, 'tags').properties.length, 1);
   assert.equal(made.views.length, 1);
   assert.equal(made.views[0].type, 'table');
   assert.deepEqual(made.views[0].visible, ['title', 'tags']);

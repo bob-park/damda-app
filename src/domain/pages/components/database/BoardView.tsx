@@ -2,10 +2,9 @@ import { useState } from 'react';
 
 import type { PageMeta } from '@/domain/pages/apis/pages.dto';
 import { usePagePropertiesPatch } from '@/domain/pages/queries/pages';
-import type { Tag } from '@/domain/tags/apis/tags.dto';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
-import { type DatabaseDef, type RowLike, type ViewDef, cellText, groupRows } from '@/utils/database';
+import { type DatabaseDef, type RowLike, type TagLike, type ViewDef, cellText, groupRows } from '@/utils/database';
 import { displayTitle } from '@/utils/pageTree';
 import { tagStyle } from '@/utils/tagColors';
 
@@ -15,7 +14,7 @@ interface BoardViewProps {
   rows: PageMeta[];
   db: DatabaseDef;
   view: ViewDef;
-  tags: Tag[];
+  tags: TagLike[];
 }
 
 /**

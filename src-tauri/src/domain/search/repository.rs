@@ -61,8 +61,7 @@ fn tag_clause(tag_ids: &[String], args: &mut Vec<String>) -> String {
     )
 }
 
-/// Rows of `ws_id` whose title or body, or the name of one of whose tags, contains `text`
-/// (`None` = every row), carrying all `tag_ids`.
+/// Rows of `ws_id` whose title or body contains `text` (`None` = every row), carrying all `tag_ids`.
 pub fn find(
     conn: &Connection,
     ws_id: &str,
@@ -79,19 +78,13 @@ pub fn find(
                 .replace('%', "\\%")
                 .replace('_', "\\_");
             args.push(format!("%{escaped}%"));
-            // A page also matches by the name of one of its tags (case-insensitive for ASCII).
-            let by_tag = " OR page_id IN (SELECT pt.page_id FROM page_tags pt JOIN tags t ON t.id = pt.tag_id
-                                  WHERE t.workspace_id = ?1 AND t.name LIKE ?2 ESCAPE '\\')";
             if text.chars().count() < 3 {
                 // The trigram index needs three characters; shorter text is a plain scan.
-                format!(" AND (title LIKE ?2 ESCAPE '\\' OR body LIKE ?2 ESCAPE '\\'{by_tag})")
+                " AND (title LIKE ?2 ESCAPE '\\' OR body LIKE ?2 ESCAPE '\\')".to_string()
             } else {
                 // One quoted phrase: FTS operators, `*` and quotes inside it are just characters.
                 args.push(format!("\"{}\"", text.replace('"', "\"\"")));
-                // FTS5 refuses MATCH inside an OR; a subquery keeps it on its own.
-                format!(
-                    " AND (page_id IN (SELECT page_id FROM page_text WHERE page_text MATCH ?3){by_tag})"
-                )
+                " AND page_text MATCH ?3".to_string()
             }
         }
     };

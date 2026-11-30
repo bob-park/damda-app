@@ -198,16 +198,12 @@ export const en = {
   search: {
     title: 'Search',
     placeholder: 'Search this workspace',
-    hint: 'Type to search titles, text and tag names, or pick a tag.',
+    hint: 'Type to search titles, text, and the tags and values of database rows.',
     empty: (query: string) => (query ? `No pages match “${query}”.` : 'No pages have these tags.'),
     results: 'Results',
     tags: 'Narrow by tag',
     tagOn: (name: string) => `Stop narrowing by “${name}”`,
     tagOff: (name: string) => `Narrow by “${name}”`,
-    tagResults: 'Tags',
-    pageResults: 'Pages',
-    tagNarrow: 'Narrow to this tag',
-    tagChosen: 'Narrowed to this tag',
   },
   trash: {
     title: 'Trash',

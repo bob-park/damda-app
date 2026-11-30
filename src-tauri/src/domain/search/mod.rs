@@ -84,14 +84,30 @@ fn collect(blocks: &Value, out: &mut String) {
 }
 
 /// Every string inside a JSON value, one per line.
-fn strings(value: &Value, out: &mut String) {
+/// Option id → name, for the select and multi-select columns of a row's database.
+pub type OptionNames = std::collections::HashMap<String, String>;
+
+/// The option names of a database definition (`None`: not a database, no names).
+pub fn option_names(database: Option<&Value>) -> OptionNames {
+    let props = database.and_then(|d| d["properties"].as_array());
+    let options = props
+        .into_iter()
+        .flatten()
+        .flat_map(|p| p["options"].as_array().into_iter().flatten());
+    options
+        .filter_map(|o| Some((o["id"].as_str()?.to_owned(), o["name"].as_str()?.to_owned())))
+        .collect()
+}
+
+/// Every string in `value`, an option id written as the option's name.
+fn strings(value: &Value, names: &OptionNames, out: &mut String) {
     match value {
         Value::String(text) if !text.is_empty() => {
-            out.push_str(text);
+            out.push_str(names.get(text).unwrap_or(text));
             out.push('\n');
         }
-        Value::Array(items) => items.iter().for_each(|item| strings(item, out)),
-        Value::Object(map) => map.values().for_each(|item| strings(item, out)),
+        Value::Array(items) => items.iter().for_each(|item| strings(item, names, out)),
+        Value::Object(map) => map.values().for_each(|item| strings(item, names, out)),
         _ => {}
     }
 }
@@ -105,14 +121,20 @@ pub fn block_text(content: &Value) -> String {
 }
 
 /// Puts the page's current text in the index, or takes it out while the page is in the trash.
-pub fn index_page(conn: &Connection, ws_id: &str, page: &Page) -> AppResult<()> {
+/// `names` are the option names of the row's database, so a row is found by its tags' names.
+pub fn index_page(
+    conn: &Connection,
+    ws_id: &str,
+    page: &Page,
+    names: &OptionNames,
+) -> AppResult<()> {
     if page.trashed_at.is_some() {
         return repository::put(conn, ws_id, &page.id, None);
     }
     let mut body = block_text(&page.content);
     // A row is also found by what its cells say.
     for value in page.properties.values() {
-        strings(value, &mut body);
+        strings(value, names, &mut body);
     }
     repository::put(conn, ws_id, &page.id, Some((&page.title, &body)))
 }
@@ -384,33 +406,6 @@ mod tests {
         expected.sort();
         assert_eq!(tagged, expected);
         assert!(ids(&conn, &ws, "", &[]).is_empty());
-    }
-
-    #[test]
-    fn typed_text_also_finds_pages_by_the_name_of_their_tags() {
-        let (conn, dir, ws) = setup();
-        let rust = tags::create(&conn, dir.path(), &ws, "Rust").unwrap().id;
-        let tagged = page(&conn, dir.path(), &ws, "Cargo notes", "build tips");
-        let titled = page(&conn, dir.path(), &ws, "Rust ownership", "borrowing");
-        page(&conn, dir.path(), &ws, "Groceries", "milk");
-        tags::set_page_tags(&conn, dir.path(), &tagged, &[rust.clone()]).unwrap();
-
-        // Both under three characters (a plain scan) and longer (the trigram index), any case.
-        for query in ["ru", "rus", "RUST"] {
-            let mut found = ids(&conn, &ws, query, &[]);
-            found.sort();
-            let mut expected = vec![tagged.clone(), titled.clone()];
-            expected.sort();
-            assert_eq!(found, expected, "{query}");
-        }
-        // A title match still ranks first.
-        assert_eq!(ids(&conn, &ws, "rust", &[])[0], titled);
-        // Another workspace's tag of the same name does not count.
-        let other = workspaces::create(&conn, dir.path(), "Work").unwrap().id;
-        tags::create(&conn, dir.path(), &other, "Groceries").unwrap();
-        assert_eq!(ids(&conn, &ws, "grocer", &[]).len(), 1);
-        // `%` and `_` in the text are characters, not wildcards.
-        assert!(ids(&conn, &ws, "%", &[]).is_empty());
     }
 
     #[test]

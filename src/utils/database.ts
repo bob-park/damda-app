@@ -85,7 +85,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const hasId = (value: unknown): value is Record<string, unknown> & { id: string } =>
   isRecord(value) && typeof value.id === 'string';
 
-/** A new database: a title, the page's tags, and one table showing both. */
+/** A new database: a title, a tags column (multi-select), and one table showing both. */
 export function defaultDatabase(
   names: { title: string; tags: string; view: string },
   newId: () => string,
@@ -93,7 +93,8 @@ export function defaultDatabase(
   return {
     properties: [
       { id: 'title', name: names.title, type: 'title' },
-      { id: 'tags', name: names.tags, type: 'tags' },
+      // A column like any other, as in Notion: its options belong to this database.
+      { id: 'tags', name: names.tags, type: 'multiSelect', options: [] },
     ],
     views: [{ id: newId(), name: names.view, type: 'table', visible: ['title', 'tags'], filters: [], sorts: [] }],
   };

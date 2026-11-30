@@ -47,10 +47,19 @@ pub fn run() {
                 ));
             }
             if reachable {
-                let default_workspace =
-                    app::i18n::labels(app::i18n::resolve(settings::locale(&conn)?))
-                        .default_workspace;
-                workspaces::store::init(&notes_dir, default_workspace)?;
+                let labels = app::i18n::labels(app::i18n::resolve(settings::locale(&conn)?));
+                workspaces::store::init(&notes_dir, labels.default_workspace)?;
+                // Page tags became database columns; moved once, on the files, before indexing.
+                for ws in workspaces::store::read_all(&notes_dir)? {
+                    let moved = workspaces::store::dir_of(&notes_dir, &ws.id)
+                        .and_then(|dir| tags::into_properties(&dir, labels.tags_column));
+                    if let Err(e) = moved {
+                        log::warn!(
+                            "could not move the tags of workspace {} into its databases: {e}",
+                            ws.id
+                        );
+                    }
+                }
                 workspaces::reindex_all(&conn, &notes_dir)?;
             }
             if mode == storage::Mode::Icloud {

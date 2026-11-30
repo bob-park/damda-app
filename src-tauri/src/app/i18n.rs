@@ -14,6 +14,8 @@ pub struct Labels {
     pub quit: &'static str,
     /// Name of the workspace created on first run.
     pub default_workspace: &'static str,
+    /// Name of the multi-select column page tags move into (see `tags::into_properties`).
+    pub tags_column: &'static str,
 }
 
 /// Same rule as the frontend `resolveLocale`: "system" follows the OS language.
@@ -41,6 +43,7 @@ pub fn labels(locale: &str) -> Labels {
             restart_update: "업데이트 후 재시작",
             quit: "종료",
             default_workspace: "개인",
+            tags_column: "태그",
         }
     } else {
         Labels {
@@ -52,6 +55,7 @@ pub fn labels(locale: &str) -> Labels {
             restart_update: "Restart to Update",
             quit: "Quit",
             default_workspace: "Personal",
+            tags_column: "Tags",
         }
     }
 }

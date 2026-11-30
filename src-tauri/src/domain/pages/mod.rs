@@ -39,6 +39,15 @@ fn meta_of(conn: &Connection, id: &str) -> AppResult<PageMeta> {
     repository::get_meta(conn, id)?.ok_or_else(|| AppError::NotFound(format!("page {id}")))
 }
 
+/// The option names of the database `page` is a row of (empty for any other page).
+fn option_names_for(root: &Path, page: &Page) -> search::OptionNames {
+    let parent = page
+        .parent_id
+        .as_deref()
+        .and_then(|id| store::read(root, id).ok());
+    search::option_names(parent.as_ref().and_then(|p| p.database.as_ref()))
+}
+
 /// The workspace id and folder that hold page `id`.
 fn locate(conn: &Connection, notes: &Path, id: &str) -> AppResult<(String, PathBuf)> {
     let ws_id = meta_of(conn, id)?.workspace_id;
@@ -60,7 +69,7 @@ fn mutate(
     store::write(&root, &page)?;
     let meta = page.meta(&ws_id);
     repository::upsert(conn, &meta)?;
-    search::index_page(conn, &ws_id, &page)?;
+    search::index_page(conn, &ws_id, &page, &option_names_for(&root, &page))?;
     Ok(meta)
 }
 
@@ -125,7 +134,7 @@ pub fn import(conn: &Connection, notes: &Path, ws_id: &str, page: Imported) -> A
     store::write(&root, &page)?;
     let meta = page.meta(ws_id);
     repository::upsert(conn, &meta)?;
-    search::index_page(conn, ws_id, &page)?;
+    search::index_page(conn, ws_id, &page, &option_names_for(&root, &page))?;
     Ok(meta)
 }
 
@@ -163,7 +172,12 @@ pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize>
     let tx = conn.unchecked_transaction()?;
     for page in &pages {
         repository::upsert(&tx, &page.meta(ws_id))?;
-        search::index_page(&tx, ws_id, page)?;
+        let parent = page
+            .parent_id
+            .as_deref()
+            .and_then(|id| pages.iter().find(|p| p.id == id));
+        let names = search::option_names(parent.and_then(|p| p.database.as_ref()));
+        search::index_page(&tx, ws_id, page, &names)?;
     }
     // By file name, not by what parsed: a page whose file is half-synced right now is still a
     // page, and its row must outlive this pass.
@@ -251,7 +265,7 @@ pub fn create(
     };
     store::write(&root, &page)?;
     repository::upsert(conn, &page.meta(ws_id))?;
-    search::index_page(conn, ws_id, &page)?;
+    search::index_page(conn, ws_id, &page, &option_names_for(&root, &page))?;
     Ok(page)
 }
 
@@ -322,7 +336,15 @@ pub fn set_database(
     if meta_of(conn, id)?.kind != PageKind::Database {
         return Err(AppError::InvalidInput("the page is not a database".into()));
     }
-    mutate(conn, notes, id, |p| p.database = Some(database))?;
+    let meta = mutate(conn, notes, id, |p| p.database = Some(database.clone()))?;
+    // The rows are found by their options' names, which may have just changed.
+    let root = workspaces::store::dir_of(notes, &meta.workspace_id)?;
+    let names = search::option_names(Some(&database));
+    for row in repository::siblings(conn, &meta.workspace_id, Some(id))? {
+        if let Ok(page) = store::read(&root, &row.id) {
+            search::index_page(conn, &meta.workspace_id, &page, &names)?;
+        }
+    }
     get(conn, notes, id)
 }
 
@@ -481,7 +503,7 @@ fn rewrite(
     change(&mut page);
     store::write(root, &page)?;
     repository::upsert(conn, &page.meta(ws_id))?;
-    search::index_page(conn, ws_id, &page)
+    search::index_page(conn, ws_id, &page, &option_names_for(root, &page))
 }
 
 /// Moves the page and everything below it to the trash. Returns the ids it moved; pages that
@@ -1653,5 +1675,50 @@ mod tests {
         };
         assert_eq!(ids("budget"), vec![row.clone()]);
         assert_eq!(ids("example.org"), vec![row]);
+    }
+
+    #[test]
+    fn a_row_is_found_by_the_names_of_its_tags_and_follows_a_rename() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let with_tags = |rust: &str| {
+            json!({ "properties": [{ "id": "title", "name": "Name", "type": "title" },
+                { "id": "tags", "name": "Tags", "type": "multiSelect", "options": [
+                    { "id": "o-rust", "name": rust, "color": "blue" }, { "id": "o-tips", "name": "tips", "color": "green" }] },
+                { "id": "state", "name": "State", "type": "select", "options": [{ "id": "o-done", "name": "finished", "color": "gray" }] }],
+                "views": [] })
+        };
+        let db = create_database(&conn, dir.path(), &w, None, with_tags("rustacean"))
+            .unwrap()
+            .id;
+        let row = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        patch_properties(
+            &conn,
+            dir.path(),
+            &row,
+            patch(json!({ "tags": ["o-rust"], "state": "o-done" })),
+        )
+        .unwrap();
+
+        let ids = |q: &str| -> Vec<String> {
+            crate::domain::search::search(&conn, &w, q, &[])
+                .unwrap()
+                .into_iter()
+                .map(|h| h.page.id)
+                .collect()
+        };
+        assert_eq!(ids("rustacean"), vec![row.clone()]);
+        assert_eq!(ids("finished"), vec![row.clone()]);
+        // An option the row does not have does not find it; nor do the option ids.
+        assert!(ids("tips").is_empty());
+        assert!(ids("o-rust").is_empty());
+
+        // Renaming the tag in the database re-indexes its rows.
+        set_database(&conn, dir.path(), &db, with_tags("ferris")).unwrap();
+        assert_eq!(ids("ferris"), vec![row.clone()]);
+        assert!(ids("rustacean").is_empty());
+        // And a full reindex gives the same answer.
+        reindex(&conn, dir.path(), &w).unwrap();
+        assert_eq!(ids("ferris"), vec![row]);
     }
 }

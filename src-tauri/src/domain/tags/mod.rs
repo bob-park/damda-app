@@ -382,3 +382,224 @@ mod tests {
         );
     }
 }
+
+/// Tags work as in Notion now: a database has a multi-select column, and pages have no tags of
+/// their own. Moves one workspace's page tags there, on the files, once:
+///
+/// - a database's old "tags" column becomes a multi-select whose options are the tags its rows
+///   use (same ids, names and colors), and each row's tags become its value in that column;
+/// - a database without such a column gets one (named `column_name`) when its rows have tags;
+/// - every page's tags move to `extra.legacyTags` and `tags.json` stays: nothing is deleted, the
+///   tags of pages outside databases are only no longer shown.
+///
+/// Running it again changes nothing. The caller reindexes afterwards.
+pub fn into_properties(ws_dir: &Path, column_name: &str) -> AppResult<()> {
+    use serde_json::{Value, json};
+    let pages = pages::store::read_all(ws_dir)?;
+    if pages
+        .iter()
+        .all(|p| p.tags.is_empty() && !has_tags_column(p))
+    {
+        return Ok(());
+    }
+    let known = store::read(ws_dir)?.tags;
+    let mut changed: Vec<pages::Page> = Vec::new();
+    for db in pages.iter().filter(|p| p.database.is_some()) {
+        let rows: Vec<&pages::Page> = pages
+            .iter()
+            .filter(|p| p.parent_id.as_deref() == Some(&db.id))
+            .collect();
+        let used: Vec<&Tag> = known
+            .iter()
+            .filter(|t| rows.iter().any(|r| r.tags.contains(&t.id)))
+            .collect();
+        if used.is_empty() && !has_tags_column(db) {
+            continue;
+        }
+        let mut def = db.database.clone().unwrap_or_default();
+        let options: Vec<Value> = used
+            .iter()
+            .map(|t| json!({ "id": t.id, "name": t.name, "color": t.color }))
+            .collect();
+        let props = def["properties"]
+            .as_array_mut()
+            .map(std::mem::take)
+            .unwrap_or_default();
+        let mut props: Vec<Value> = props;
+        let column = match props.iter().position(|p| p["type"] == "tags") {
+            Some(i) => {
+                props[i]["type"] = json!("multiSelect");
+                props[i]["options"] = Value::Array(options);
+                props[i]["id"].as_str().unwrap_or("tags").to_owned()
+            }
+            None => {
+                let id = if props.iter().any(|p| p["id"] == "tags") {
+                    uuid::Uuid::new_v4().to_string()
+                } else {
+                    "tags".to_owned()
+                };
+                props.push(json!({ "id": id, "name": column_name, "type": "multiSelect", "options": options }));
+                id
+            }
+        };
+        def["properties"] = Value::Array(props);
+        let mut db = db.clone();
+        db.database = Some(def);
+        changed.push(db);
+        for row in rows {
+            let values: Vec<Value> = row
+                .tags
+                .iter()
+                .filter(|id| used.iter().any(|t| &t.id == *id))
+                .map(|id| json!(id))
+                .collect();
+            if !values.is_empty() {
+                let mut row = row.clone();
+                row.properties.insert(column.clone(), Value::Array(values));
+                changed.push(row);
+            }
+        }
+    }
+    for page in &pages {
+        let mut page = changed
+            .iter()
+            .position(|c| c.id == page.id)
+            .map_or_else(|| page.clone(), |i| changed.remove(i));
+        if !page.tags.is_empty() {
+            page.extra
+                .insert("legacyTags".into(), json!(std::mem::take(&mut page.tags)));
+        }
+        if &page
+            != pages
+                .iter()
+                .find(|p| p.id == page.id)
+                .expect("from the same list")
+        {
+            pages::store::write(ws_dir, &page)?;
+        }
+    }
+    Ok(())
+}
+
+fn has_tags_column(page: &pages::Page) -> bool {
+    page.database.as_ref().is_some_and(|d| {
+        d["properties"]
+            .as_array()
+            .is_some_and(|ps| ps.iter().any(|p| p["type"] == "tags"))
+    })
+}
+
+#[cfg(test)]
+mod into_properties_tests {
+    use super::*;
+    use crate::domain::pages::{Page, store as page_store};
+    use crate::shared::db;
+    use serde_json::{Value, json};
+
+    const WS: &str = "aaaaaaaa-0000-4000-8000-0000000000ff";
+    const DB: &str = "bbbbbbbb-0000-4000-8000-000000000001";
+    const DB2: &str = "bbbbbbbb-0000-4000-8000-000000000002";
+    const ROW1: &str = "cccccccc-0000-4000-8000-000000000001";
+    const ROW2: &str = "cccccccc-0000-4000-8000-000000000002";
+    const ROW3: &str = "cccccccc-0000-4000-8000-000000000003";
+    const LOOSE: &str = "dddddddd-0000-4000-8000-000000000001";
+    const T_RUST: &str = "eeeeeeee-0000-4000-8000-000000000001";
+    const T_TIPS: &str = "eeeeeeee-0000-4000-8000-000000000002";
+    const T_IDLE: &str = "eeeeeeee-0000-4000-8000-000000000003";
+
+    fn page(id: &str, parent: Option<&str>, tags: &[&str], database: Option<Value>) -> Page {
+        serde_json::from_value(json!({
+            "id": id, "parentId": parent, "title": id, "kind": if database.is_some() { "database" } else { "page" },
+            "position": 1.0, "createdAt": 1, "updatedAt": 2, "tags": tags, "database": database, "content": [],
+        }))
+        .unwrap()
+    }
+
+    fn tag_file() -> TagFile {
+        let tag = |id: &str, name: &str, color: &str, position: f64| {
+            serde_json::from_value::<Tag>(
+                json!({ "id": id, "name": name, "color": color, "position": position }),
+            )
+            .unwrap()
+        };
+        TagFile {
+            tags: vec![
+                tag(T_RUST, "rust", "blue", 1.0),
+                tag(T_TIPS, "tips", "green", 2.0),
+                tag(T_IDLE, "idle", "red", 3.0),
+            ],
+            ..TagFile::default()
+        }
+    }
+
+    fn read(dir: &Path, id: &str) -> Page {
+        page_store::read(dir, id).unwrap()
+    }
+
+    #[test]
+    fn page_tags_become_multi_select_values_of_their_database() {
+        let notes = tempfile::tempdir().unwrap();
+        let ws_dir = notes.path().join("workspaces").join(WS);
+        page_store::init(&ws_dir).unwrap();
+        store::write(&ws_dir, &tag_file()).unwrap();
+        // A database with the old "tags" column, and one without any tag column.
+        let with_column = json!({ "properties": [{ "id": "title", "name": "Name", "type": "title" }, { "id": "tags", "name": "태그", "type": "tags" }],
+            "views": [{ "id": "v", "name": "Table", "type": "table", "visible": ["title", "tags"], "filters": [], "sorts": [] }] });
+        let without = json!({ "properties": [{ "id": "title", "name": "Name", "type": "title" }], "views": [] });
+        for p in [
+            page(DB, None, &[T_IDLE], Some(with_column)),
+            page(ROW1, Some(DB), &[T_TIPS, T_RUST], None),
+            page(ROW2, Some(DB), &[], None),
+            page(DB2, None, &[], Some(without)),
+            page(
+                ROW3,
+                Some(DB2),
+                &[T_RUST, "ffffffff-0000-4000-8000-000000000009"],
+                None,
+            ),
+            page(LOOSE, None, &[T_RUST], None),
+        ] {
+            page_store::write(&ws_dir, &p).unwrap();
+        }
+
+        into_properties(&ws_dir, "태그").unwrap();
+
+        // The column became a multi-select whose options are the tags its rows use, in tag order.
+        let db = read(&ws_dir, DB).database.unwrap();
+        assert_eq!(
+            db["properties"][1],
+            json!({ "id": "tags", "name": "태그", "type": "multiSelect", "options": [
+                { "id": T_RUST, "name": "rust", "color": "blue" }, { "id": T_TIPS, "name": "tips", "color": "green" }] })
+        );
+        assert_eq!(
+            read(&ws_dir, ROW1).properties["tags"],
+            json!([T_TIPS, T_RUST])
+        );
+        assert!(read(&ws_dir, ROW2).properties.get("tags").is_none());
+        // A database without a tag column gets one when its rows had tags; unknown ids are left out.
+        let db2 = read(&ws_dir, DB2).database.unwrap();
+        assert_eq!(db2["properties"][1]["type"], "multiSelect");
+        assert_eq!(db2["properties"][1]["name"], "태그");
+        let prop = db2["properties"][1]["id"].as_str().unwrap().to_owned();
+        assert_eq!(read(&ws_dir, ROW3).properties[&prop], json!([T_RUST]));
+        assert_eq!(db2["properties"][1]["options"].as_array().unwrap().len(), 1);
+        // Nothing carries page tags any more; what they were is kept aside, never deleted.
+        for id in [DB, ROW1, ROW3, LOOSE] {
+            let p = read(&ws_dir, id);
+            assert!(p.tags.is_empty(), "{id}");
+            assert!(p.extra.contains_key("legacyTags"), "{id}");
+        }
+        assert_eq!(read(&ws_dir, LOOSE).extra["legacyTags"], json!([T_RUST]));
+        assert_eq!(store::read(&ws_dir).unwrap(), tag_file());
+
+        // Running it again changes nothing.
+        let before =
+            std::fs::read_to_string(ws_dir.join("pages").join(format!("{ROW1}.json"))).unwrap();
+        into_properties(&ws_dir, "태그").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(ws_dir.join("pages").join(format!("{ROW1}.json"))).unwrap(),
+            before
+        );
+        let _ = db::open_in_memory();
+    }
+}

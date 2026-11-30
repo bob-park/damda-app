@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import type { PageMeta } from '@/domain/pages/apis/pages.dto';
 import { usePagePropertiesPatch, usePageRename, usePageTrash } from '@/domain/pages/queries/pages';
-import PageTags from '@/domain/tags/components/PageTags';
 import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -69,7 +68,6 @@ export default function Cell({ row, property, onOptionsChange }: CellProps) {
 
   // store
   const openPage = useStore((s) => s.openPage);
-  const openSearch = useStore((s) => s.openSearch);
 
   // hooks
   const { t } = useI18n();
@@ -131,8 +129,6 @@ export default function Cell({ row, property, onOptionsChange }: CellProps) {
           />
         </div>
       );
-    case 'tags':
-      return <PageTags pageId={row.id} tagIds={row.tags} onPick={openSearch} />;
     case 'checkbox':
       return (
         <input

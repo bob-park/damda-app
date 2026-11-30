@@ -3,13 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PageMeta } from '@/domain/pages/apis/pages.dto';
 import PageTitle from '@/domain/pages/components/PageTitle';
 import { useDatabaseUpdate, usePage, usePageCreate, usePages } from '@/domain/pages/queries/pages';
-import { useTags } from '@/domain/tags/queries/tags';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import {
   type DatabaseDef,
   type PropertyType,
   type RowLike,
+  type TagLike,
   addProperty,
   addView,
   applyView,
@@ -47,6 +47,10 @@ interface DatabaseViewProps {
 }
 
 /** A database: its views over its rows (the page's children), full page or inline. */
+/** Pages have no tags of their own any more (see `tags::into_properties` in Rust): a column of
+ * the old "tags" type, should one remain, shows nothing. */
+const tags: TagLike[] = [];
+
 export default function DatabaseView({ pageId, embedded = false }: DatabaseViewProps) {
   // state
   const [viewId, setViewId] = useState<string | undefined>(() => recall(pageId));
@@ -54,7 +58,6 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
   // store
   const closeTab = useStore((s) => s.closeTab);
   const showError = useStore((s) => s.showError);
-  const openSearch = useStore((s) => s.openSearch);
 
   // hooks
   const { t, locale } = useI18n();
@@ -62,7 +65,6 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
   // queries
   const { page, error } = usePage(pageId);
   const { pages } = usePages();
-  const { tags } = useTags();
   const { updateDatabase } = useDatabaseUpdate();
   const { createPage } = usePageCreate();
 
@@ -116,7 +118,7 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
     <div className={embedded ? 'flex min-h-0 w-full flex-col gap-2' : 'flex min-w-0 flex-1 flex-col overflow-hidden'}>
       {!embedded && (
         <div className="mx-auto w-full max-w-[1100px] shrink-0 px-2 pt-10 select-text">
-          <PageTitle page={page} onEnter={() => undefined} onPickTag={openSearch} />
+          <PageTitle page={page} onEnter={() => undefined} />
         </div>
       )}
       <div

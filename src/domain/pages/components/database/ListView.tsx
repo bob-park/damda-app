@@ -1,9 +1,8 @@
 import type { PageMeta } from '@/domain/pages/apis/pages.dto';
 import PageIcon from '@/domain/pages/components/PageIcon';
-import type { Tag } from '@/domain/tags/apis/tags.dto';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
-import { type DatabaseDef, type RowLike, type ViewDef, cellText, groupRows } from '@/utils/database';
+import { type DatabaseDef, type RowLike, type TagLike, type ViewDef, cellText, groupRows } from '@/utils/database';
 import { displayTitle } from '@/utils/pageTree';
 import { tagStyle } from '@/utils/tagColors';
 
@@ -11,7 +10,7 @@ interface ListViewProps {
   rows: PageMeta[];
   db: DatabaseDef;
   view: ViewDef;
-  tags: Tag[];
+  tags: TagLike[];
 }
 
 /** One line per row: its title and the visible properties as plain text. Clicking opens the row. */

@@ -2,21 +2,19 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import PageIcon from '@/domain/pages/components/PageIcon';
 import { useSearch } from '@/domain/search/queries/search';
-import TagChip from '@/domain/tags/components/TagChip';
-import { useTags } from '@/domain/tags/queries/tags';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { displayTitle } from '@/utils/pageTree';
-import { matchingTags } from '@/utils/searchTags';
 
 import cx from 'classnames';
 
 const DEBOUNCE_MS = 150;
+// Pages no longer carry tags (they are database columns now), so search never narrows by one.
+const NO_TAGS: string[] = [];
 
 /**
- * The one search of the app (⌘K, the rail button, the sidebar field, a tag chip). Finds pages
- * of the current workspace by title, body and tag name, narrowed by the tags chosen under the
- * input. Tags whose name matches are results too: choosing one narrows the search to it.
+ * The one search of the app (⌘K, the rail button, the sidebar field). Finds pages of the current
+ * workspace by title and body.
  */
 export default function SearchDialog() {
   // ref
@@ -30,29 +28,18 @@ export default function SearchDialog() {
   // store
   const search = useStore((s) => s.search);
   const closeSearch = useStore((s) => s.closeSearch);
-  const toggleSearchTag = useStore((s) => s.toggleSearchTag);
   const openPage = useStore((s) => s.openPage);
 
   // hooks
   const { t } = useI18n();
 
   // queries
-  const tagIds = search?.tagIds ?? [];
-  const { tags } = useTags();
-  const { hits } = useSearch(query, tagIds);
+  const { hits } = useSearch(query, NO_TAGS);
 
   // memorize
-  // Tags answer at once (they are already here); pages after the typing pause.
-  const tagHits = matchingTags(tags, text);
-  const total = tagHits.length + hits.length;
+  const total = hits.length;
   const index = Math.min(active, Math.max(total - 1, 0));
-  const optionId = (i: number) =>
-    i < tagHits.length
-      ? `search-tag-${tagHits[i].id}`
-      : hits[i - tagHits.length]
-        ? `search-hit-${hits[i - tagHits.length].page.id}`
-        : undefined;
-  const activeId = optionId(index);
+  const activeId = hits[index] ? `search-hit-${hits[index].page.id}` : undefined;
 
   // useEffect
   useEffect(() => {
@@ -93,29 +80,13 @@ export default function SearchDialog() {
     handleClose();
   };
 
-  /** Narrows the search to the tag and starts over with an empty field. */
-  const handleChooseTag = (id: string) => {
-    if (!tagIds.includes(id)) {
-      toggleSearchTag(id);
-    }
-
-    setText('');
-    setQuery('');
-    setActive(0);
-  };
-
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + total) % Math.max(total, 1));
-    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && index < total) {
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && hits[index]) {
       e.preventDefault();
-
-      if (index < tagHits.length) {
-        handleChooseTag(tagHits[index].id);
-      } else {
-        handleOpen(hits[index - tagHits.length].page.id, e.metaKey);
-      }
+      handleOpen(hits[index].page.id, e.metaKey);
     }
   };
 
@@ -155,65 +126,13 @@ export default function SearchDialog() {
             }}
             onKeyDown={handleKeyDown}
           />
-          {tags.length > 0 && (
-            <div
-              role="group"
-              aria-label={t.search.tags}
-              className="border-divider flex shrink-0 flex-wrap gap-1 border-b px-4 py-2"
-            >
-              {tags.map((tag) => {
-                const on = tagIds.includes(tag.id);
-
-                return (
-                  <span key={tag.id} className={cx('rounded-md', { 'outline-primary outline-2': on })}>
-                    <TagChip
-                      tag={tag}
-                      label={on ? t.search.tagOn(tag.name) : t.search.tagOff(tag.name)}
-                      onClick={() => toggleSearchTag(tag.id)}
-                    />
-                  </span>
-                );
-              })}
-            </div>
-          )}
           <ul
             id="search-results"
             role="listbox"
             aria-label={t.search.results}
             className="min-h-0 overflow-y-auto p-1.5"
           >
-            {tagHits.length > 0 && (
-              <li role="presentation" className="text-muted px-2.5 pt-1 pb-0.5 text-[11px] font-semibold">
-                {t.search.tagResults}
-              </li>
-            )}
-            {tagHits.map((tag, i) => (
-              <li
-                key={tag.id}
-                id={`search-tag-${tag.id}`}
-                role="option"
-                aria-selected={i === index}
-                aria-label={t.search.tagOff(tag.name)}
-                className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5', {
-                  'bg-accent-subtle': i === index,
-                })}
-                onMouseMove={() => setActive(i)}
-                onClick={() => handleChooseTag(tag.id)}
-              >
-                <TagChip tag={tag} />
-                <span className={cx('text-[12px]', i === index ? 'text-base-content' : 'text-muted')}>
-                  {tagIds.includes(tag.id) ? t.search.tagChosen : t.search.tagNarrow}
-                </span>
-              </li>
-            ))}
-            {tagHits.length > 0 && hits.length > 0 && (
-              <li role="presentation" className="text-muted px-2.5 pt-2 pb-0.5 text-[11px] font-semibold">
-                {t.search.pageResults}
-              </li>
-            )}
-            {hits.map((hit, n) => {
-              const i = tagHits.length + n;
-
+            {hits.map((hit, i) => {
               return (
                 <li
                   key={hit.page.id}
@@ -249,7 +168,7 @@ export default function SearchDialog() {
           </ul>
           {total === 0 && (
             <p className="text-muted px-4 pt-1 pb-4">
-              {query.trim() === '' && tagIds.length === 0 ? t.search.hint : t.search.empty(query.trim())}
+              {query.trim() === '' ? t.search.hint : t.search.empty(query.trim())}
             </p>
           )}
         </div>

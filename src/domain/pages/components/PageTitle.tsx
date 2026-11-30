@@ -9,7 +9,6 @@ import {
   usePageRename,
   usePages,
 } from '@/domain/pages/queries/pages';
-import PageTags from '@/domain/tags/components/PageTags';
 import useAutosave from '@/shared/hooks/useAutosave';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
@@ -26,11 +25,9 @@ interface PageTitleProps {
   page: Page;
   /** Enter in the title: move into the document. */
   onEnter: () => void;
-  /** A tag chip was clicked. */
-  onPickTag: (tagId: string) => void;
 }
 
-export default function PageTitle({ page, onEnter, onPickTag }: PageTitleProps) {
+export default function PageTitle({ page, onEnter }: PageTitleProps) {
   // ref
   const fileRef = useRef<HTMLInputElement>(null);
   const pickingRef = useRef<'cover' | 'icon'>('cover');
@@ -188,7 +185,6 @@ export default function PageTitle({ page, onEnter, onPickTag }: PageTitleProps) 
           }
         }}
       />
-      <PageTags pageId={page.id} tagIds={meta?.tags ?? []} onPick={onPickTag} />
     </div>
   );
 }

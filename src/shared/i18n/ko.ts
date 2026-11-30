@@ -199,16 +199,12 @@ export const ko: Dict = {
   search: {
     title: '검색',
     placeholder: '이 워크스페이스에서 검색',
-    hint: '제목, 본문, 태그 이름으로 검색하거나 태그를 고르세요.',
+    hint: '제목, 본문, 데이터베이스의 태그와 값으로 검색하세요.',
     empty: (query: string) => (query ? `“${query}”와 일치하는 페이지가 없어요.` : '이 태그가 붙은 페이지가 없어요.'),
     results: '검색 결과',
     tags: '태그로 좁히기',
     tagOn: (name: string) => `“${name}” 태그로 좁히기 해제`,
     tagOff: (name: string) => `“${name}” 태그로 좁히기`,
-    tagResults: '태그',
-    pageResults: '페이지',
-    tagNarrow: '이 태그로 좁히기',
-    tagChosen: '이 태그로 좁히는 중',
   },
   trash: {
     title: '휴지통',
