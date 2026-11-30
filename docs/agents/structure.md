@@ -28,7 +28,7 @@ src/
 ├── domain/<name>/
 │   ├── apis/                 # <name>.ts (call() per command) + <name>.dto.ts (wire types)
 │   ├── queries/              # <name>.tsx — React Query hooks
-│   ├── components/           # domain-scoped components
+│   ├── components/           # domain-scoped components (pages: blocks/ for editor blocks, database/ for database views)
 │   └── store/                # Zustand slice (slice.ts + <name>.state.ts), or .gitkeep
 ├── shared/
 │   ├── api/                  # call<T>() + AppError

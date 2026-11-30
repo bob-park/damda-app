@@ -19,7 +19,8 @@ related:
   - `pages` domain (Rust + frontend): page files under `<app data dir>/notes/pages/`, a rebuildable index in `app.db`, commands and React Query hooks
   - main window: icon rail, page tree (drag to move), tabs, BlockNote editor with autosave, outline panel
 - What Plan 2 added: workspaces (separate note spaces, switched at the top of the sidebar), trash, image and file attachments, covers and image icons, page links, callout / contents / subpage / bookmark blocks, tags, search (⌘K).
-- Not built yet (later plans): databases, iCloud folder mode, Notion import, new icons.
+- What Plan 3 added: databases — a page whose subpages are rows with typed properties (text, date, select, multi-select, checkbox, URL, tags), shown as a table, list or board with filter, sort and grouping, as a full page or inline in another page.
+- Not built yet (later plans): iCloud folder mode, Notion import, new icons.
 
 ## What it is not
 
