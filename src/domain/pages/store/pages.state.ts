@@ -1,5 +1,12 @@
-/** Workspace layout of this window. Restored from `localStorage` on start; never synced. */
+/**
+ * Layout of this window: which workspace is shown, and its tabs and expanded rows.
+ * Restored from `localStorage` on start; never synced.
+ */
 export interface PagesState {
+  /** The workspace on screen; unset until the workspace list has loaded. */
+  workspaceId?: string;
+  /** Stores the current tabs under the old workspace and shows the new one's. */
+  setWorkspace: (id: string) => void;
   /** Open page ids, left to right. */
   tabs: string[];
   activeTabId?: string;

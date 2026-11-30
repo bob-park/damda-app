@@ -4,6 +4,7 @@ export type PageKind = 'page' | 'database' | (string & {});
 
 export interface PageMeta {
   id: string;
+  workspaceId: string;
   parentId?: string;
   title: string;
   icon?: string;
@@ -12,6 +13,8 @@ export interface PageMeta {
   createdAt: number;
   updatedAt: number;
   trashedAt?: number;
+  /** File name of one of this page's attachments. */
+  cover?: string;
 }
 
 export interface Page extends PageMeta {

@@ -27,6 +27,15 @@ export const en = {
     settings: 'Settings',
     label: 'Navigation',
   },
+  workspaces: {
+    switcher: (name: string) => `Workspace: ${name}`,
+    menu: 'Workspaces',
+    new: 'New workspace…',
+    rename: 'Rename…',
+    delete: 'Delete this workspace',
+    deleteHint: 'Only an empty workspace can be deleted, and one must remain.',
+    namePlaceholder: 'Workspace name',
+  },
   pages: {
     untitled: 'Untitled',
     title: 'Page title',

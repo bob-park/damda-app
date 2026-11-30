@@ -12,23 +12,28 @@ import {
 import type { Page, PageMeta } from '@/domain/pages/apis/pages.dto';
 import type { AppError } from '@/shared/api/common.dto';
 import type { QueryMutationHandle } from '@/shared/queries';
+import { useStore } from '@/shared/store/rootStore';
 
-export const PAGES_QUERY_KEY = ['pages', 'list'];
+export const pagesQueryKey = (workspaceId: string | undefined) => ['pages', 'list', workspaceId];
 export const pageQueryKey = (id: string) => ['pages', 'detail', id];
 
 const NO_PAGES: PageMeta[] = [];
 
 /** Replaces one entry of the cached list with the meta a command returned. */
 function patchList(queryClient: QueryClient, meta: PageMeta) {
-  queryClient.setQueryData<PageMeta[]>(PAGES_QUERY_KEY, (prev) =>
+  queryClient.setQueryData<PageMeta[]>(pagesQueryKey(meta.workspaceId), (prev) =>
     prev?.map((page) => (page.id === meta.id ? meta : page)),
   );
 }
 
+/** The pages of the workspace on screen. */
 export function usePages() {
+  const workspaceId = useStore((s) => s.workspaceId);
+
   const { data, isLoading, isSuccess } = useQuery<PageMeta[]>({
-    queryKey: PAGES_QUERY_KEY,
-    queryFn: listPages,
+    queryKey: pagesQueryKey(workspaceId),
+    queryFn: () => listPages(workspaceId ?? ''),
+    enabled: workspaceId !== undefined,
   });
 
   return { pages: data ?? NO_PAGES, isLoading, isSuccess };
@@ -52,9 +57,10 @@ export function usePageCreate({ onSuccess, onError }: QueryMutationHandle<Page> 
 
   const { mutate, isPending } = useMutation<Page, AppError, string | undefined>({
     mutationKey: ['pages', 'create'],
-    mutationFn: createPage,
+    // In the workspace on screen.
+    mutationFn: (parentId) => createPage({ workspaceId: useStore.getState().workspaceId ?? '', parentId }),
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: PAGES_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
 
       onSuccess?.(data);
     },
@@ -133,7 +139,7 @@ export function usePageMove({ onSuccess, onError }: QueryMutationHandle<PageMeta
     mutationFn: movePage,
     onSuccess: async (data) => {
       // A move can renumber siblings, so the whole list is refetched.
-      await queryClient.invalidateQueries({ queryKey: PAGES_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: pagesQueryKey(data.workspaceId) });
 
       onSuccess?.(data);
     },

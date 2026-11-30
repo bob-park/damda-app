@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { ancestorIds, buildTree, displayTitle, dropTarget, moveTarget, visibleRows } from './pageTree.ts';
 
 function page(id: string, parentId?: string, position = 1): PageMeta {
-  return { id, parentId, title: id, kind: 'page', position, createdAt: 0, updatedAt: 0 };
+  return { id, workspaceId: 'w', parentId, title: id, kind: 'page', position, createdAt: 0, updatedAt: 0 };
 }
 
 test('sorts siblings by position and nests children', () => {

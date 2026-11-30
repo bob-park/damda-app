@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { EMPTY_LAYOUT, layoutFor, parseSaved, pickWorkspace } from './workspaceLayout.ts';
+
+test('parses the per-workspace shape', () => {
+  const saved = parseSaved(
+    JSON.stringify({
+      workspaceId: 'w1',
+      layouts: { w1: { tabs: ['a', 'b'], activeTabId: 'b', expandedIds: ['a'] } },
+      sidebarCollapsed: true,
+      outlineCollapsed: false,
+    }),
+  );
+
+  assert.equal(saved.workspaceId, 'w1');
+  assert.deepEqual(saved.layouts.w1, { tabs: ['a', 'b'], activeTabId: 'b', expandedIds: ['a'] });
+  assert.equal(saved.sidebarCollapsed, true);
+  assert.equal(saved.legacy, undefined);
+});
+
+test('keeps a single-workspace layout from before workspaces as legacy, for the first workspace shown', () => {
+  const saved = parseSaved(
+    JSON.stringify({
+      tabs: ['a'],
+      activeTabId: 'a',
+      expandedIds: ['x'],
+      sidebarCollapsed: false,
+      outlineCollapsed: true,
+    }),
+  );
+
+  assert.deepEqual(saved.legacy, { tabs: ['a'], activeTabId: 'a', expandedIds: ['x'] });
+  assert.equal(saved.outlineCollapsed, true);
+  assert.deepEqual(layoutFor(saved, 'w1'), { tabs: ['a'], activeTabId: 'a', expandedIds: ['x'] });
+});
+
+test('layoutFor prefers the stored layout and falls back to an empty one', () => {
+  const saved = parseSaved(JSON.stringify({ layouts: { w1: { tabs: ['a'], expandedIds: [] } } }));
+
+  assert.deepEqual(layoutFor(saved, 'w1'), { tabs: ['a'], activeTabId: 'a', expandedIds: [] });
+  assert.deepEqual(layoutFor(saved, 'w2'), EMPTY_LAYOUT);
+});
+
+test('tolerates garbage and missing storage', () => {
+  for (const raw of [undefined, '', 'not json', '[]', '42', JSON.stringify({ layouts: 'x', tabs: [1, 2] })]) {
+    const saved = parseSaved(raw);
+
+    assert.deepEqual(saved.layouts, {});
+    assert.equal(saved.sidebarCollapsed, false);
+    assert.deepEqual(layoutFor(saved, 'w'), EMPTY_LAYOUT);
+  }
+});
+
+test('an active tab that is not among the tabs falls back to the first tab', () => {
+  const saved = parseSaved(
+    JSON.stringify({ layouts: { w: { tabs: ['a', 'b'], activeTabId: 'zzz', expandedIds: [] } } }),
+  );
+
+  assert.equal(layoutFor(saved, 'w').activeTabId, 'a');
+});
+
+test('pickWorkspace keeps a saved id that exists and falls back to the first', () => {
+  assert.equal(pickWorkspace('w2', ['w1', 'w2']), 'w2');
+  assert.equal(pickWorkspace('gone', ['w1', 'w2']), 'w1');
+  assert.equal(pickWorkspace(undefined, ['w1']), 'w1');
+  assert.equal(pickWorkspace('w1', []), undefined);
+});

@@ -4,11 +4,13 @@ import PageEditor from '@/domain/pages/components/PageEditor';
 import TabBar from '@/domain/pages/components/TabBar';
 import { usePages } from '@/domain/pages/queries/pages';
 import { confirmQuit } from '@/domain/settings/apis/settings';
+import { useWorkspaces } from '@/domain/workspaces/queries/workspaces';
 import ErrorAlert from '@/shared/components/error/ErrorAlert';
 import useSettingsShortcut from '@/shared/hooks/useSettingsShortcut';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { ancestorIds } from '@/utils/pageTree';
+import { pickWorkspace } from '@/utils/workspaceLayout';
 
 import { listen } from '@tauri-apps/api/event';
 
@@ -21,6 +23,8 @@ export default function App() {
   const activeTabId = useStore((s) => s.activeTabId);
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const pruneTabs = useStore((s) => s.pruneTabs);
+  const workspaceId = useStore((s) => s.workspaceId);
+  const setWorkspace = useStore((s) => s.setWorkspace);
   const expand = useStore((s) => s.expand);
 
   // hooks
@@ -29,8 +33,21 @@ export default function App() {
 
   // queries
   const { pages, isSuccess } = usePages();
+  const { workspaces, isSuccess: workspacesLoaded } = useWorkspaces();
 
   // useEffect
+  useEffect(() => {
+    // The saved workspace may be gone (deleted, or a first run): show one that exists.
+    const next = pickWorkspace(
+      workspaceId,
+      workspaces.map((ws) => ws.id),
+    );
+
+    if (workspacesLoaded && next && next !== workspaceId) {
+      setWorkspace(next);
+    }
+  }, [workspaces, workspacesLoaded, workspaceId, setWorkspace]);
+
   useEffect(() => {
     // Restored tabs can point at pages that no longer exist. Only a list that actually loaded
     // may close tabs: a failed read must not wipe the restored layout.

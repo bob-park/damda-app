@@ -1,50 +1,48 @@
 import type { PagesState } from '@/domain/pages/store/pages.state';
 import type { BoundState } from '@/shared/store/rootStore';
 import { closeTab, openTab, pruneTabs } from '@/utils/tabs';
+import { EMPTY_LAYOUT, type Layout, type Saved, layoutFor, parseSaved } from '@/utils/workspaceLayout';
 
 import type { SlicePattern } from 'zustand';
 
 const STORAGE_KEY = 'damda.workspace';
 
-type Saved = Pick<PagesState, 'tabs' | 'activeTabId' | 'expandedIds' | 'sidebarCollapsed' | 'outlineCollapsed'>;
-
-const isIds = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'string');
-
 function load(): Saved {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Saved>;
-    const tabs = isIds(saved.tabs) ? saved.tabs : [];
-
-    return {
-      tabs,
-      activeTabId: tabs.find((id) => id === saved.activeTabId) ?? tabs[0],
-      expandedIds: isIds(saved.expandedIds) ? saved.expandedIds : [],
-      sidebarCollapsed: saved.sidebarCollapsed === true,
-      outlineCollapsed: saved.outlineCollapsed === true,
-    };
+    return parseSaved(localStorage.getItem(STORAGE_KEY) ?? undefined);
   } catch {
-    return { tabs: [], expandedIds: [], sidebarCollapsed: false, outlineCollapsed: false };
-  }
-}
-
-function save({ tabs, activeTabId, expandedIds, sidebarCollapsed, outlineCollapsed }: Saved) {
-  try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ tabs, activeTabId, expandedIds, sidebarCollapsed, outlineCollapsed }),
-    );
-  } catch {
-    // Storage can be full or blocked; the layout then simply isn't restored next time.
+    return parseSaved(undefined);
   }
 }
 
 const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
+  // The layouts of the workspaces that are not on screen; the visible one lives in the state.
+  const saved = load();
+
+  const save = () => {
+    const { workspaceId, tabs, activeTabId, expandedIds, sidebarCollapsed, outlineCollapsed } = get();
+
+    if (workspaceId) {
+      saved.layouts[workspaceId] = { tabs, activeTabId, expandedIds };
+    }
+
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ workspaceId, layouts: saved.layouts, sidebarCollapsed, outlineCollapsed }),
+      );
+    } catch {
+      // Storage can be full or blocked; the layout then simply isn't restored next time.
+    }
+  };
+
   /** Applies `recipe` to the draft, then persists the layout. */
   const update = (recipe: (state: PagesState) => void, action: string) => {
     set(recipe, false, `pages/${action}`);
-    save(get());
+    save();
   };
+
+  const initial: Layout = saved.workspaceId ? layoutFor(saved, saved.workspaceId) : EMPTY_LAYOUT;
 
   const setTabs = (state: PagesState, next: { tabs: string[]; activeId?: string }) => {
     state.tabs = next.tabs;
@@ -52,7 +50,29 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
   };
 
   return {
-    ...load(),
+    workspaceId: saved.workspaceId,
+    ...initial,
+    sidebarCollapsed: saved.sidebarCollapsed,
+    outlineCollapsed: saved.outlineCollapsed,
+    setWorkspace: (id) => {
+      if (get().workspaceId === id) {
+        return;
+      }
+
+      // Keep what the old workspace had open before showing the new one.
+      save();
+
+      const layout = layoutFor(saved, id);
+
+      // A layout from before workspaces existed belongs to the first workspace shown.
+      saved.legacy = undefined;
+      update((state) => {
+        state.workspaceId = id;
+        state.tabs = layout.tabs;
+        state.activeTabId = layout.activeTabId;
+        state.expandedIds = layout.expandedIds;
+      }, 'setWorkspace');
+    },
     openPage: (id, newTab = false) =>
       update(
         (state) => setTabs(state, openTab({ tabs: state.tabs, activeId: state.activeTabId }, id, newTab)),

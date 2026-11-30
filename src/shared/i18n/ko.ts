@@ -28,6 +28,15 @@ export const ko: Dict = {
     settings: '설정',
     label: '탐색',
   },
+  workspaces: {
+    switcher: (name: string) => `워크스페이스: ${name}`,
+    menu: '워크스페이스',
+    new: '새 워크스페이스…',
+    rename: '이름 바꾸기…',
+    delete: '이 워크스페이스 삭제',
+    deleteHint: '비어 있는 워크스페이스만 삭제할 수 있고, 하나는 남아 있어야 해요.',
+    namePlaceholder: '워크스페이스 이름',
+  },
   pages: {
     untitled: '제목 없음',
     title: '페이지 제목',

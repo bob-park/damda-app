@@ -1,16 +1,16 @@
 import type { Page, PageMeta } from '@/domain/pages/apis/pages.dto';
 import call from '@/shared/api';
 
-export async function listPages() {
-  return call<PageMeta[]>('list_pages');
+export async function listPages(workspaceId: string) {
+  return call<PageMeta[]>('list_pages', { workspaceId });
 }
 
 export async function getPage(id: string) {
   return call<Page>('get_page', { id });
 }
 
-export async function createPage(parentId?: string) {
-  return call<Page>('create_page', { parentId });
+export async function createPage({ workspaceId, parentId }: { workspaceId: string; parentId?: string }) {
+  return call<Page>('create_page', { workspaceId, parentId });
 }
 
 export async function renamePage({ id, title }: { id: string; title: string }) {

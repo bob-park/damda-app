@@ -1,6 +1,7 @@
 import { type DragEvent, type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
 
 import Icon from '@/shared/components/icon/Icon';
+import { stepMenuFocus } from '@/shared/components/menu/menuKeys';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import type { DropZone, MoveAction, TreeNode } from '@/utils/pageTree';
 import { displayTitle } from '@/utils/pageTree';
@@ -98,18 +99,7 @@ export default function PageTreeRow({
       return;
     }
 
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-
-    if (!step) {
-      return;
-    }
-
-    e.preventDefault();
-
-    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
-    const index = items.findIndex((item) => item === document.activeElement);
-
-    items[(index + step + items.length) % items.length]?.focus();
+    stepMenuFocus(e);
   };
 
   return (
