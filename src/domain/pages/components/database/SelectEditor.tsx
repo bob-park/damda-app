@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import useDismiss from '@/shared/hooks/useDismiss';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -36,11 +37,13 @@ export default function SelectEditor({
   // state
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [deleting, setDeleting] = useState<SelectOption>();
 
   // hooks
   const { t } = useI18n();
 
-  useDismiss([rootRef], open, () => setOpen(false));
+  // The confirm dialog is inside the root; while it is up, nothing outside dismisses the popover.
+  useDismiss([rootRef], open && !deleting, () => setOpen(false));
 
   // handle
   const options = property.options ?? [];
@@ -87,10 +90,11 @@ export default function SelectEditor({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={label}
         className="hover:bg-subtle flex min-h-7 w-full cursor-pointer flex-wrap items-center gap-1 rounded-md px-1 text-left"
         onClick={() => setOpen((v) => !v)}
       >
+        {/* Read before the chips, so the name is "Status of X: Done", not the label alone. */}
+        <span className="sr-only">{label}</span>
         {chosen.map((option) => (
           <span key={option.id} className={CHIP} style={tagStyle(option.color)} title={option.name}>
             <span className="truncate">{option.name}</span>
@@ -118,54 +122,56 @@ export default function SelectEditor({
             }}
           />
           <ul className="flex max-h-56 flex-col overflow-y-auto overscroll-contain">
-            {options.map((option) => (
-              <li key={option.id} className="hover:bg-subtle flex h-8 items-center gap-1 rounded-lg px-1">
-                <button
-                  type="button"
-                  aria-pressed={value.includes(option.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
-                  onClick={() => pick(option.id)}
-                >
-                  <span className="w-3 shrink-0" aria-hidden="true">
-                    {value.includes(option.id) ? '✓' : ''}
-                  </span>
-                  <span className={CHIP} style={tagStyle(option.color)} title={option.name}>
-                    <span className="truncate">{option.name}</span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={t.database.optionColor(option.name)}
-                  title={t.database.optionColor(option.name)}
-                  style={tagStyle(
-                    TAG_COLORS[(TAG_COLORS.findIndex((c) => c === option.color) + 1) % TAG_COLORS.length],
-                  )}
-                  className="size-5 shrink-0 cursor-pointer rounded-full"
-                  onClick={() =>
-                    onOptionsChange(
-                      options.map((item) =>
-                        item.id === option.id
-                          ? {
-                              ...item,
-                              color:
-                                TAG_COLORS[(TAG_COLORS.findIndex((c) => c === item.color) + 1) % TAG_COLORS.length],
-                            }
-                          : item,
-                      ),
-                    )
-                  }
-                />
-                <button
-                  type="button"
-                  aria-label={t.database.optionDelete(option.name)}
-                  title={t.database.optionDelete(option.name)}
-                  className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md"
-                  onClick={() => onOptionsChange(options.filter((item) => item.id !== option.id))}
-                >
-                  <Icon name="close" size={12} />
-                </button>
-              </li>
-            ))}
+            {options
+              .filter((option) => option.name.toLowerCase().includes(name.toLowerCase()))
+              .map((option) => (
+                <li key={option.id} className="hover:bg-subtle flex h-8 items-center gap-1 rounded-lg px-1">
+                  <button
+                    type="button"
+                    aria-pressed={value.includes(option.id)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                    onClick={() => pick(option.id)}
+                  >
+                    <span className="w-3 shrink-0" aria-hidden="true">
+                      {value.includes(option.id) ? '✓' : ''}
+                    </span>
+                    <span className={CHIP} style={tagStyle(option.color)} title={option.name}>
+                      <span className="truncate">{option.name}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={t.database.optionColor(option.name)}
+                    title={t.database.optionColor(option.name)}
+                    style={tagStyle(
+                      TAG_COLORS[(TAG_COLORS.findIndex((c) => c === option.color) + 1) % TAG_COLORS.length],
+                    )}
+                    className="border-base-300 size-5 shrink-0 cursor-pointer rounded-full border"
+                    onClick={() =>
+                      onOptionsChange(
+                        options.map((item) =>
+                          item.id === option.id
+                            ? {
+                                ...item,
+                                color:
+                                  TAG_COLORS[(TAG_COLORS.findIndex((c) => c === item.color) + 1) % TAG_COLORS.length],
+                              }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={t.database.optionDelete(option.name)}
+                    title={t.database.optionDelete(option.name)}
+                    className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md"
+                    onClick={() => setDeleting(option)}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
+                </li>
+              ))}
           </ul>
           {canCreate && (
             <button
@@ -179,6 +185,20 @@ export default function SelectEditor({
           {options.length === 0 && !canCreate && <p className="text-muted px-2 py-1">{t.database.noOptions}</p>}
         </div>
       )}
+      <ConfirmDialog
+        open={deleting !== undefined}
+        title={t.database.confirmDeleteOption(deleting?.name ?? '')}
+        body={t.database.confirmDeleteOptionBody}
+        confirmLabel={t.database.deleteOption}
+        onCancel={() => setDeleting(undefined)}
+        onConfirm={() => {
+          if (deleting) {
+            onOptionsChange(options.filter((item) => item.id !== deleting.id));
+          }
+
+          setDeleting(undefined);
+        }}
+      />
     </div>
   );
 }

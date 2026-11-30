@@ -66,7 +66,7 @@ export const createDatabaseBlock = createReactBlockSpec(
               {t.database.openFull}
             </button>
           </div>
-          <div className="flex max-h-[420px] min-h-0 flex-col">
+          <div className="flex max-h-[420px] min-h-64 flex-col">
             <DatabaseView pageId={page.id} embedded />
           </div>
         </div>

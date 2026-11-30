@@ -60,7 +60,7 @@ export default function BoardView({ rows, db, view, tags }: BoardViewProps) {
           key={group.key}
           aria-label={group.label}
           className={cx('flex w-64 shrink-0 flex-col gap-2 rounded-xl p-2', {
-            'bg-accent-subtle': overKey === group.key && dragId !== undefined,
+            'bg-accent-subtle outline-primary outline-2': overKey === group.key && dragId !== undefined,
             'bg-base-200': !(overKey === group.key && dragId !== undefined),
           })}
           onDragOver={(e) => {

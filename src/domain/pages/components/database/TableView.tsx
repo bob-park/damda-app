@@ -106,7 +106,7 @@ function Header({ property, width, onRename, onRetype, onHide, onDelete, onResiz
         aria-valuenow={Math.round(dragWidth ?? width)}
         aria-valuemin={MIN_WIDTH}
         tabIndex={0}
-        className="hover:bg-primary focus-visible:bg-primary absolute top-0 right-0 h-full w-1 cursor-col-resize"
+        className="hover:bg-primary focus-visible:bg-primary absolute top-0 right-0 h-full w-2 cursor-col-resize"
         onPointerDown={handleResizeStart}
         onKeyDown={(e) => {
           const step = e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0;
@@ -221,7 +221,7 @@ export default function TableView({
     view.widths?.[property.id] ?? (property.type === 'title' ? TITLE_WIDTH : DEFAULT_WIDTH);
 
   return (
-    <div role="grid" aria-label={view.name} aria-rowcount={rows.length + 1} className="min-h-0 flex-1 overflow-auto">
+    <div role="grid" aria-label={view.name} className="min-h-0 flex-1 overflow-auto">
       <div role="row" className="bg-base-100 sticky top-0 z-10 flex w-max min-w-full">
         {columns.map((property) => (
           <Header

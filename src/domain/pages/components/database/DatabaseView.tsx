@@ -113,7 +113,7 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
   }
 
   return (
-    <div className={embedded ? 'flex w-full flex-col gap-2' : 'flex min-w-0 flex-1 flex-col overflow-hidden'}>
+    <div className={embedded ? 'flex min-h-0 w-full flex-col gap-2' : 'flex min-w-0 flex-1 flex-col overflow-hidden'}>
       {!embedded && (
         <div className="mx-auto w-full max-w-[1100px] shrink-0 px-2 pt-10 select-text">
           <PageTitle page={page} onEnter={() => undefined} onPickTag={openSearch} />
@@ -126,7 +126,7 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
             : 'mx-auto flex min-h-0 w-full max-w-[1100px] flex-1 flex-col gap-2 px-14 pb-6'
         }
       >
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <ViewTabs
             views={db.views}
             activeId={view.id}

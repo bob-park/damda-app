@@ -25,7 +25,6 @@ function Popover({ label, count, children }: { label: string; count?: number; ch
   return (
     <div
       ref={rootRef}
-      className="relative"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
           e.stopPropagation();
@@ -49,7 +48,7 @@ function Popover({ label, count, children }: { label: string; count?: number; ch
         <div
           role="dialog"
           aria-label={label}
-          className="border-base-300 bg-card absolute top-8 right-0 z-20 flex w-[340px] flex-col gap-1.5 rounded-xl border p-2 shadow-lg"
+          className="border-base-300 bg-card absolute top-full right-0 z-20 mt-1 flex w-[340px] max-w-full flex-col gap-1.5 rounded-xl border p-2 shadow-lg"
         >
           {children}
         </div>
@@ -82,7 +81,9 @@ export default function ViewToolbar({ db, view, onViewChange, onAddProperty, onN
     onViewChange({ sorts: view.sorts.map((sort, i) => (i === index ? { ...sort, ...change } : sort)) });
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+    // `relative` here, not on each button: a popover hangs from the toolbar's right edge and
+    // so never starts left of the pane in a narrow window.
+    <div className="relative flex flex-wrap items-center justify-end gap-1">
       <Popover label={t.database.filter} count={view.filters.length}>
         {view.filters.map((filter, i) => {
           const target = property(filter.propertyId);

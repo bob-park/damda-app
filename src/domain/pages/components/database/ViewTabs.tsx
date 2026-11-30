@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import useDismiss from '@/shared/hooks/useDismiss';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -28,11 +29,12 @@ export default function ViewTabs({ views, activeId, onSelect, onAdd, onRename, o
   // state
   const [menu, setMenu] = useState<'add' | 'edit'>();
   const [name, setName] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   // hooks
   const { t } = useI18n();
 
-  useDismiss([rootRef], menu !== undefined, () => setMenu(undefined));
+  useDismiss([rootRef], menu !== undefined && !deleting, () => setMenu(undefined));
 
   // handle
   const active = views.find((view) => view.id === activeId);
@@ -46,7 +48,7 @@ export default function ViewTabs({ views, activeId, onSelect, onAdd, onRename, o
   return (
     <div
       ref={rootRef}
-      className="relative flex min-w-0 flex-1 items-center gap-1"
+      className="relative flex min-w-40 flex-1 items-center gap-1"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && menu) {
           e.stopPropagation();
@@ -71,20 +73,28 @@ export default function ViewTabs({ views, activeId, onSelect, onAdd, onRename, o
               'text-muted hover:bg-subtle': view.id !== activeId,
             })}
             onClick={() => {
-              // A second press on the selected tab opens its menu.
-              if (view.id === activeId) {
-                setName(view.name);
-                setMenu(menu === 'edit' ? undefined : 'edit');
-              } else {
-                setMenu(undefined);
-                onSelect(view.id);
-              }
+              setMenu(undefined);
+              onSelect(view.id);
             }}
           >
             {view.name}
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        aria-label={t.database.viewOptions(active?.name ?? '')}
+        aria-haspopup="dialog"
+        aria-expanded={menu === 'edit'}
+        title={t.database.viewOptions(active?.name ?? '')}
+        className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md"
+        onClick={() => {
+          setName(active?.name ?? '');
+          setMenu(menu === 'edit' ? undefined : 'edit');
+        }}
+      >
+        <Icon name="more" size={14} />
+      </button>
       <button
         type="button"
         aria-label={t.database.addView}
@@ -144,15 +154,27 @@ export default function ViewTabs({ views, activeId, onSelect, onAdd, onRename, o
             type="button"
             disabled={views.length <= 1}
             className={cx(ITEM, 'text-error')}
-            onClick={() => {
-              setMenu(undefined);
-              onDelete(active.id);
-            }}
+            onClick={() => setDeleting(true)}
           >
             {t.database.deleteView}
           </button>
         </div>
       )}
+      <ConfirmDialog
+        open={deleting}
+        title={t.database.confirmDeleteView(active?.name ?? '')}
+        body={t.database.confirmDeleteViewBody}
+        confirmLabel={t.database.deleteView}
+        onCancel={() => setDeleting(false)}
+        onConfirm={() => {
+          setDeleting(false);
+          setMenu(undefined);
+
+          if (active) {
+            onDelete(active.id);
+          }
+        }}
+      />
     </div>
   );
 }
