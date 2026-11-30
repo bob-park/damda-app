@@ -3,8 +3,10 @@ import { test } from 'node:test';
 
 import {
   EMPTY_LAYOUT,
+  OUTLINE_WIDTH,
   SIDEBAR_WIDTH,
   clampSidebarWidth,
+  clampWidth,
   layoutFor,
   parseSaved,
   pickWorkspace,
@@ -81,4 +83,11 @@ test('the sidebar width is remembered, kept within bounds, and defaults when unr
   assert.equal(parseSaved(undefined).sidebarWidth, SIDEBAR_WIDTH.default);
   assert.equal(clampSidebarWidth(SIDEBAR_WIDTH.min - 50), SIDEBAR_WIDTH.min);
   assert.equal(clampSidebarWidth(250.6), 251);
+});
+
+test('the outline width is remembered and kept within its own bounds', () => {
+  assert.equal(parseSaved(JSON.stringify({ layouts: {}, outlineWidth: 260 })).outlineWidth, 260);
+  assert.equal(parseSaved(JSON.stringify({ layouts: {}, outlineWidth: 2 })).outlineWidth, OUTLINE_WIDTH.min);
+  assert.equal(parseSaved(undefined).outlineWidth, OUTLINE_WIDTH.default);
+  assert.equal(clampWidth(9999, OUTLINE_WIDTH), OUTLINE_WIDTH.max);
 });

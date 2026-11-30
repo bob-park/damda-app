@@ -90,6 +90,7 @@ export const ko: Dict = {
     copied: '복사됨',
   },
   outline: {
+    resize: '목차 너비 조절 (두 번 누르면 원래대로)',
     title: '목차',
     empty: '이 페이지의 제목이 여기에 표시돼요.',
     toggle: '목차 보이기/숨기기',

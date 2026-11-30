@@ -15,13 +15,28 @@ export interface Saved {
   outlineCollapsed: boolean;
   /** Width of the sidebar in pixels, as the user dragged it. */
   sidebarWidth: number;
+  /** Width of the outline panel in pixels, as the user dragged it. */
+  outlineWidth: number;
 }
 
-/** How wide the sidebar may be dragged, in pixels. */
-export const SIDEBAR_WIDTH = { min: 180, default: 210, max: 480 } as const;
+/** How wide a panel may be dragged, in pixels. */
+export interface WidthBounds {
+  min: number;
+  default: number;
+  max: number;
+}
 
-export const clampSidebarWidth = (width: number) =>
-  Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+export const SIDEBAR_WIDTH: WidthBounds = { min: 180, default: 210, max: 480 };
+export const OUTLINE_WIDTH: WidthBounds = { min: 140, default: 170, max: 400 };
+
+export const clampWidth = (width: number, bounds: WidthBounds) =>
+  Math.round(Math.min(bounds.max, Math.max(bounds.min, width)));
+
+export const clampSidebarWidth = (width: number) => clampWidth(width, SIDEBAR_WIDTH);
+
+/** A stored width, kept within bounds; anything unreadable is the default. */
+const readWidth = (value: unknown, bounds: WidthBounds) =>
+  typeof value === 'number' && Number.isFinite(value) ? clampWidth(value, bounds) : bounds.default;
 
 export const EMPTY_LAYOUT: Layout = { tabs: [], activeTabId: undefined, expandedIds: [] };
 
@@ -74,10 +89,8 @@ export function parseSaved(raw: string | undefined): Saved {
     legacy: isRecord(root.layouts) ? undefined : toLayout(root),
     sidebarCollapsed: root.sidebarCollapsed === true,
     outlineCollapsed: root.outlineCollapsed === true,
-    sidebarWidth:
-      typeof root.sidebarWidth === 'number' && Number.isFinite(root.sidebarWidth)
-        ? clampSidebarWidth(root.sidebarWidth)
-        : SIDEBAR_WIDTH.default,
+    sidebarWidth: readWidth(root.sidebarWidth, SIDEBAR_WIDTH),
+    outlineWidth: readWidth(root.outlineWidth, OUTLINE_WIDTH),
   };
 }
 

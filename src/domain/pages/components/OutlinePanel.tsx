@@ -1,7 +1,10 @@
 import { type RefObject, useEffect, useState } from 'react';
 
+import PanelResizer from '@/shared/components/PanelResizer';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
+import { useStore } from '@/shared/store/rootStore';
 import type { OutlineItem } from '@/utils/outline';
+import { OUTLINE_WIDTH } from '@/utils/workspaceLayout';
 
 import cx from 'classnames';
 
@@ -19,6 +22,10 @@ interface OutlinePanelProps {
 export default function OutlinePanel({ items, scroller, onSelect }: OutlinePanelProps) {
   // state
   const [currentId, setCurrentId] = useState<string>();
+
+  // store
+  const outlineWidth = useStore((s) => s.outlineWidth);
+  const setOutlineWidth = useStore((s) => s.setOutlineWidth);
 
   // hooks
   const { t } = useI18n();
@@ -54,31 +61,44 @@ export default function OutlinePanel({ items, scroller, onSelect }: OutlinePanel
   }, [items, scroller]);
 
   return (
-    <nav
-      aria-label={t.outline.title}
-      className="border-base-300 hidden w-[170px] shrink-0 flex-col gap-1 overflow-y-auto border-l px-2 py-4 select-none min-[1000px]:flex"
+    // The box keeps the width and the resize handle; the list inside it scrolls.
+    <div
+      className="border-base-300 relative hidden shrink-0 border-l min-[1000px]:flex"
+      style={{ width: outlineWidth }}
     >
-      <h2 className="text-muted px-2 pb-1 text-[11px] font-semibold tracking-wide uppercase">{t.outline.title}</h2>
-      {items.length === 0 ? (
-        <p className="text-muted px-2">{t.outline.empty}</p>
-      ) : (
-        items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={item.id === currentId ? 'true' : undefined}
-            title={item.text}
-            style={{ paddingLeft: 8 + (item.level - 1) * 10 }}
-            className={cx('hover:bg-subtle shrink-0 cursor-pointer truncate rounded-lg py-1 pr-2 text-left', {
-              'text-primary font-semibold': item.id === currentId,
-              'text-muted': item.id !== currentId,
-            })}
-            onClick={() => onSelect(item.id)}
-          >
-            {item.text}
-          </button>
-        ))
-      )}
-    </nav>
+      <PanelResizer
+        width={outlineWidth}
+        bounds={OUTLINE_WIDTH}
+        onChange={setOutlineWidth}
+        edge="left"
+        label={t.outline.resize}
+      />
+      <nav
+        aria-label={t.outline.title}
+        className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto px-2 py-4 select-none"
+      >
+        <h2 className="text-muted px-2 pb-1 text-[11px] font-semibold tracking-wide uppercase">{t.outline.title}</h2>
+        {items.length === 0 ? (
+          <p className="text-muted px-2">{t.outline.empty}</p>
+        ) : (
+          items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={item.id === currentId ? 'true' : undefined}
+              title={item.text}
+              style={{ paddingLeft: 8 + (item.level - 1) * 10 }}
+              className={cx('hover:bg-subtle shrink-0 cursor-pointer truncate rounded-lg py-1 pr-2 text-left', {
+                'text-primary font-semibold': item.id === currentId,
+                'text-muted': item.id !== currentId,
+              })}
+              onClick={() => onSelect(item.id)}
+            >
+              {item.text}
+            </button>
+          ))
+        )}
+      </nav>
+    </div>
   );
 }

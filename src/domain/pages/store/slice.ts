@@ -4,8 +4,10 @@ import { closeTab, openTab, pruneTabs } from '@/utils/tabs';
 import {
   EMPTY_LAYOUT,
   type Layout,
+  OUTLINE_WIDTH,
   type Saved,
   clampSidebarWidth,
+  clampWidth,
   layoutFor,
   parseSaved,
 } from '@/utils/workspaceLayout';
@@ -27,7 +29,16 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
   const saved = load();
 
   const save = () => {
-    const { workspaceId, tabs, activeTabId, expandedIds, sidebarCollapsed, outlineCollapsed, sidebarWidth } = get();
+    const {
+      workspaceId,
+      tabs,
+      activeTabId,
+      expandedIds,
+      sidebarCollapsed,
+      outlineCollapsed,
+      sidebarWidth,
+      outlineWidth,
+    } = get();
 
     if (workspaceId) {
       saved.layouts[workspaceId] = { tabs, activeTabId, expandedIds };
@@ -36,7 +47,14 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ workspaceId, layouts: saved.layouts, sidebarCollapsed, outlineCollapsed, sidebarWidth }),
+        JSON.stringify({
+          workspaceId,
+          layouts: saved.layouts,
+          sidebarCollapsed,
+          outlineCollapsed,
+          sidebarWidth,
+          outlineWidth,
+        }),
       );
     } catch {
       // Storage can be full or blocked; the layout then simply isn't restored next time.
@@ -62,6 +80,7 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
     sidebarCollapsed: saved.sidebarCollapsed,
     outlineCollapsed: saved.outlineCollapsed,
     sidebarWidth: saved.sidebarWidth,
+    outlineWidth: saved.outlineWidth,
     setWorkspace: (id) => {
       if (get().workspaceId === id) {
         return;
@@ -156,6 +175,10 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
       update((state) => {
         state.sidebarWidth = clampSidebarWidth(width);
       }, 'setSidebarWidth'),
+    setOutlineWidth: (width) =>
+      update((state) => {
+        state.outlineWidth = clampWidth(width, OUTLINE_WIDTH);
+      }, 'setOutlineWidth'),
     toggleOutline: () =>
       update((state) => {
         state.outlineCollapsed = !state.outlineCollapsed;

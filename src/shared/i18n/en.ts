@@ -89,6 +89,7 @@ export const en = {
     copied: 'Copied',
   },
   outline: {
+    resize: 'Resize the outline (double-click to reset)',
     title: 'Outline',
     empty: 'Headings on this page appear here.',
     toggle: 'Show or hide the outline',

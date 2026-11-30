@@ -34,4 +34,7 @@ export interface PagesState {
   /** Sidebar width in pixels; kept within `SIDEBAR_WIDTH`. */
   sidebarWidth: number;
   setSidebarWidth: (width: number) => void;
+  /** Outline panel width in pixels; kept within `OUTLINE_WIDTH`. */
+  outlineWidth: number;
+  setOutlineWidth: (width: number) => void;
 }

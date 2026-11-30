@@ -1,11 +1,13 @@
 import PageTree from '@/domain/pages/components/PageTree';
 import TrashPanel from '@/domain/pages/components/TrashPanel';
 import WorkspaceSwitcher from '@/domain/workspaces/components/WorkspaceSwitcher';
+import PanelResizer from '@/shared/components/PanelResizer';
+import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
+import { SIDEBAR_WIDTH } from '@/utils/workspaceLayout';
 
 import cx from 'classnames';
 
-import SidebarResizer from './SidebarResizer';
 import SyncStatusRow from './SyncStatusRow';
 
 /**
@@ -16,6 +18,10 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   // store
   const sidebarView = useStore((s) => s.sidebarView);
   const sidebarWidth = useStore((s) => s.sidebarWidth);
+  const setSidebarWidth = useStore((s) => s.setSidebarWidth);
+
+  // hooks
+  const { t } = useI18n();
 
   return (
     <aside
@@ -33,7 +39,15 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
         {sidebarView === 'trash' ? <TrashPanel /> : <PageTree />}
         <SyncStatusRow />
       </div>
-      {!collapsed && <SidebarResizer />}
+      {!collapsed && (
+        <PanelResizer
+          width={sidebarWidth}
+          bounds={SIDEBAR_WIDTH}
+          onChange={setSidebarWidth}
+          edge="right"
+          label={t.nav.resizeSidebar}
+        />
+      )}
     </aside>
   );
 }
