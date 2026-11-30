@@ -112,6 +112,7 @@ function LoadedEditor({ page }: { page: Page }) {
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
   const workspaceId = useStore((s) => s.workspaceId) ?? '';
   const openPage = useStore((s) => s.openPage);
+  const openSearch = useStore((s) => s.openSearch);
   const showError = useStore((s) => s.showError);
 
   // hooks
@@ -241,7 +242,7 @@ function LoadedEditor({ page }: { page: Page }) {
           onClickCapture={handleLinkClick}
           onDoubleClick={handleDoubleClick}
         >
-          <PageTitle page={page} onEnter={() => editor.focus()} onPickTag={() => undefined} />
+          <PageTitle page={page} onEnter={() => editor.focus()} onPickTag={openSearch} />
           <BlockNoteView
             editor={editor}
             theme={theme}

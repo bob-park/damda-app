@@ -12,7 +12,7 @@ pub mod store;
 
 pub use model::{Page, PageKind, PageMeta};
 
-use crate::domain::workspaces;
+use crate::domain::{search, workspaces};
 use crate::shared::error::{AppError, AppResult};
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -59,6 +59,7 @@ fn mutate(
     store::write(&root, &page)?;
     let meta = page.meta(&ws_id);
     repository::upsert(conn, &meta)?;
+    search::index_page(conn, &ws_id, &page)?;
     Ok(meta)
 }
 
@@ -70,9 +71,11 @@ pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize>
     let tx = conn.unchecked_transaction()?;
     for page in &pages {
         repository::upsert(&tx, &page.meta(ws_id))?;
+        search::index_page(&tx, ws_id, page)?;
     }
     let keep: HashSet<&str> = pages.iter().map(|p| p.id.as_str()).collect();
     repository::delete_missing(&tx, ws_id, &keep)?;
+    search::repository::prune(&tx, ws_id)?;
     tx.commit()?;
     Ok(pages.len())
 }
@@ -132,6 +135,7 @@ pub fn create(
     };
     store::write(&root, &page)?;
     repository::upsert(conn, &page.meta(ws_id))?;
+    search::index_page(conn, ws_id, &page)?;
     Ok(page)
 }
 
@@ -236,7 +240,8 @@ fn rewrite(
     let mut page = store::read(root, id)?;
     change(&mut page);
     store::write(root, &page)?;
-    repository::upsert(conn, &page.meta(ws_id))
+    repository::upsert(conn, &page.meta(ws_id))?;
+    search::index_page(conn, ws_id, &page)
 }
 
 /// Moves the page and everything below it to the trash. Returns the ids it moved; pages that
@@ -366,6 +371,7 @@ pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>
             log::warn!("could not remove the attachments of {}: {e}", page.id);
         }
         repository::delete(conn, &page.id)?;
+        search::remove_page(conn, &page.workspace_id, &page.id)?;
         deleted.push(page.id);
     }
     Ok(deleted)

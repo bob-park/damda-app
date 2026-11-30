@@ -16,6 +16,7 @@ export default function Rail() {
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const sidebarView = useStore((s) => s.sidebarView);
   const showSidebar = useStore((s) => s.showSidebar);
+  const openSearch = useStore((s) => s.openSearch);
 
   // hooks
   const { t } = useI18n();
@@ -31,6 +32,16 @@ export default function Rail() {
       data-tauri-drag-region
       className="border-base-300 bg-base-200 flex w-11 shrink-0 flex-col items-center border-r pt-10 pb-2"
     >
+      <button
+        type="button"
+        aria-label={t.nav.search}
+        aria-keyshortcuts="Meta+K"
+        title={t.nav.search}
+        className={cx(BUTTON, 'text-muted hover:bg-subtle mb-1')}
+        onClick={() => openSearch()}
+      >
+        <Icon name="search" size={18} />
+      </button>
       {(['pages', 'trash'] as const).map((view) => {
         const on = !sidebarCollapsed && sidebarView === view;
 

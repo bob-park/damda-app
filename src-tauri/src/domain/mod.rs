@@ -2,6 +2,7 @@
 
 pub mod bookmarks;
 pub mod pages;
+pub mod search;
 pub mod settings;
 pub mod tags;
 pub mod workspaces;

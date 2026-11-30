@@ -48,6 +48,7 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
         [id],
     )?;
     conn.execute("DELETE FROM tags WHERE workspace_id = ?1", [id])?;
+    conn.execute("DELETE FROM page_text WHERE workspace_id = ?1", [id])?;
     conn.execute("DELETE FROM pages WHERE workspace_id = ?1", [id])?;
     conn.execute("DELETE FROM workspaces WHERE id = ?1", [id])?;
     Ok(())

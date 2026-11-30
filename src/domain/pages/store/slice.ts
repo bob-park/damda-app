@@ -97,6 +97,36 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
       update((state) => {
         state.expandedIds = [...new Set([...state.expandedIds, ...ids])];
       }, 'expand'),
+    search: undefined,
+    // Not persisted: `set` directly, the layout did not change.
+    openSearch: (tagId) =>
+      set(
+        (state) => {
+          state.search = { tagIds: tagId ? [tagId] : [] };
+        },
+        false,
+        'pages/openSearch',
+      ),
+    closeSearch: () =>
+      set(
+        (state) => {
+          state.search = undefined;
+        },
+        false,
+        'pages/closeSearch',
+      ),
+    toggleSearchTag: (tagId) =>
+      set(
+        (state) => {
+          if (state.search) {
+            const { tagIds } = state.search;
+
+            state.search.tagIds = tagIds.includes(tagId) ? tagIds.filter((id) => id !== tagId) : [...tagIds, tagId];
+          }
+        },
+        false,
+        'pages/toggleSearchTag',
+      ),
     sidebarView: 'pages',
     // Picking the view that is already showing hides the sidebar; anything else shows that view.
     showSidebar: (view) =>

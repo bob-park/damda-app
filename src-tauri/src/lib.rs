@@ -3,7 +3,7 @@ mod domain;
 mod shared;
 
 use app::state::AppState;
-use domain::{bookmarks, pages, settings, tags, workspaces};
+use domain::{bookmarks, pages, search, settings, tags, workspaces};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -85,6 +85,7 @@ pub fn run() {
             pages::commands::purge_page,
             pages::commands::set_page_cover,
             bookmarks::commands::fetch_link_preview,
+            search::commands::search_pages,
             tags::commands::list_tags,
             tags::commands::create_tag,
             tags::commands::update_tag,

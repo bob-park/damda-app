@@ -44,6 +44,12 @@ const PATHS = {
       <path d="M8 10v4M12 10h5M12 14h3" />
     </>
   ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-4.5-4.5" />
+    </>
+  ),
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
 } satisfies Record<string, ReactNode>;
 

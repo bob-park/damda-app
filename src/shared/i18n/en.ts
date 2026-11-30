@@ -25,6 +25,7 @@ export const en = {
   nav: {
     pages: 'Pages',
     trash: 'Trash',
+    search: 'Search',
     settings: 'Settings',
     label: 'Navigation',
   },
@@ -100,6 +101,16 @@ export const en = {
     deleteOf: (name: string) => `Delete tag “${name}”`,
     confirmTitle: (name: string) => `Delete the tag “${name}”?`,
     confirmBody: 'It is removed from every page that has it. The pages themselves stay.',
+  },
+  search: {
+    title: 'Search',
+    placeholder: 'Search this workspace',
+    hint: 'Type to search titles and text, or pick a tag.',
+    empty: 'No pages match.',
+    results: 'Results',
+    tags: 'Narrow by tag',
+    tagOn: (name: string) => `Stop narrowing by “${name}”`,
+    tagOff: (name: string) => `Narrow by “${name}”`,
   },
   trash: {
     title: 'Trash',

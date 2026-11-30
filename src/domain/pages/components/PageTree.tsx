@@ -24,6 +24,7 @@ export default function PageTree() {
   const openPage = useStore((s) => s.openPage);
   const toggleExpanded = useStore((s) => s.toggleExpanded);
   const expand = useStore((s) => s.expand);
+  const openSearch = useStore((s) => s.openSearch);
 
   // hooks
   const { t } = useI18n();
@@ -124,6 +125,16 @@ export default function PageTree() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1 p-2">
+      <button
+        type="button"
+        aria-keyshortcuts="Meta+K"
+        className="border-base-300 bg-base-100 text-muted flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-1.5"
+        onClick={() => openSearch()}
+      >
+        <Icon name="search" size={14} />
+        <span className="flex-1 text-left">{t.nav.search}</span>
+        <kbd className="text-[11px]">⌘K</kbd>
+      </button>
       <button
         type="button"
         className="text-muted hover:bg-subtle flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5"

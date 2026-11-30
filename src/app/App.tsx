@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import PageEditor from '@/domain/pages/components/PageEditor';
 import TabBar from '@/domain/pages/components/TabBar';
 import { usePages } from '@/domain/pages/queries/pages';
+import SearchDialog from '@/domain/search/components/SearchDialog';
 import { confirmQuit } from '@/domain/settings/apis/settings';
 import { useWorkspaces } from '@/domain/workspaces/queries/workspaces';
 import ErrorAlert from '@/shared/components/error/ErrorAlert';
@@ -25,6 +26,7 @@ export default function App() {
   const pruneTabs = useStore((s) => s.pruneTabs);
   const workspaceId = useStore((s) => s.workspaceId);
   const setWorkspace = useStore((s) => s.setWorkspace);
+  const openSearch = useStore((s) => s.openSearch);
   const expand = useStore((s) => s.expand);
 
   // hooks
@@ -77,6 +79,20 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    // ⌘K opens search from anywhere. `code` as well, for a Korean input source.
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey && !e.shiftKey && !e.altKey && (e.key === 'k' || e.code === 'KeyK')) {
+        e.preventDefault();
+        openSearch();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [openSearch]);
+
   return (
     <div className="bg-base-100 flex h-full">
       <Rail />
@@ -99,6 +115,7 @@ export default function App() {
           )}
         </div>
       </main>
+      <SearchDialog />
     </div>
   );
 }

@@ -26,6 +26,7 @@ export const ko: Dict = {
   nav: {
     pages: '페이지',
     trash: '휴지통',
+    search: '검색',
     settings: '설정',
     label: '탐색',
   },
@@ -101,6 +102,16 @@ export const ko: Dict = {
     deleteOf: (name: string) => `“${name}” 태그 삭제`,
     confirmTitle: (name: string) => `“${name}” 태그를 삭제할까요?`,
     confirmBody: '이 태그가 붙은 모든 페이지에서 태그가 빠져요. 페이지는 그대로 남아요.',
+  },
+  search: {
+    title: '검색',
+    placeholder: '이 워크스페이스에서 검색',
+    hint: '제목과 본문을 검색하거나 태그를 고르세요.',
+    empty: '일치하는 페이지가 없어요.',
+    results: '검색 결과',
+    tags: '태그로 좁히기',
+    tagOn: (name: string) => `“${name}” 태그로 좁히기 해제`,
+    tagOff: (name: string) => `“${name}” 태그로 좁히기`,
   },
   trash: {
     title: '휴지통',
