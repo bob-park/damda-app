@@ -3,11 +3,14 @@ import { useEffect } from 'react';
 import PageEditor from '@/domain/pages/components/PageEditor';
 import TabBar from '@/domain/pages/components/TabBar';
 import { usePages } from '@/domain/pages/queries/pages';
+import { confirmQuit } from '@/domain/settings/apis/settings';
 import ErrorAlert from '@/shared/components/error/ErrorAlert';
 import useSettingsShortcut from '@/shared/hooks/useSettingsShortcut';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { ancestorIds } from '@/utils/pageTree';
+
+import { listen } from '@tauri-apps/api/event';
 
 import Rail from './_components/Rail';
 import Sidebar from './_components/Sidebar';
@@ -41,6 +44,20 @@ export default function App() {
       expand(ancestorIds(pages, activeTabId));
     }
   }, [pages, activeTabId, expand]);
+
+  useEffect(() => {
+    // The autosave hooks flush on this same event. Confirm a moment later, so their save
+    // commands are sent first; Rust runs commands in order and exits on this one.
+    const unlisten = listen('app://before-quit', () => {
+      setTimeout(() => {
+        void confirmQuit();
+      }, 50);
+    });
+
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
 
   return (
     <div className="bg-base-100 flex h-full">

@@ -54,3 +54,41 @@ test('a falsy value is still saved', () => {
   autosave.flush();
   assert.deepEqual(saved, ['']);
 });
+
+test('a failed save keeps the value, and the next flush tries it again', async () => {
+  const attempts: string[] = [];
+  let fail = true;
+  const autosave = createAutosave<string>((value) => {
+    attempts.push(value);
+
+    return fail ? Promise.reject(new Error('disk full')) : Promise.resolve();
+  }, 1000);
+
+  autosave.schedule('a');
+  autosave.flush();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  fail = false;
+  autosave.flush();
+  await new Promise((resolve) => setImmediate(resolve));
+  autosave.flush();
+
+  assert.deepEqual(attempts, ['a', 'a']);
+});
+
+test('a value scheduled after a failed save replaces the failed one', async () => {
+  const attempts: string[] = [];
+  const autosave = createAutosave<string>((value) => {
+    attempts.push(value);
+
+    return value === 'a' ? Promise.reject(new Error('io')) : Promise.resolve();
+  }, 1000);
+
+  autosave.schedule('a');
+  autosave.flush();
+  autosave.schedule('ab');
+  await new Promise((resolve) => setImmediate(resolve));
+  autosave.flush();
+
+  assert.deepEqual(attempts, ['a', 'ab']);
+});

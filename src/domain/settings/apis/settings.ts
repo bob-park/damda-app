@@ -6,6 +6,11 @@ export async function openSettings() {
   return call<void>('open_settings');
 }
 
+/** Tells Rust this window has flushed its pending saves; see `app/quit.rs`. */
+export async function confirmQuit() {
+  return call<void>('confirm_quit');
+}
+
 export async function getTheme() {
   return call<ThemePref>('get_theme');
 }

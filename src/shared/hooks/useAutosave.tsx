@@ -6,10 +6,11 @@ import { listen } from '@tauri-apps/api/event';
 
 /**
  * Calls `save(value)` `delayMs` after the last `schedule(value)`. `flush()` saves a pending value now.
+ * Return the save's promise: a value whose save failed is kept and retried by the next flush.
  * A pending value is also flushed when the window loses focus or is hidden, when the app is
  * about to quit (`app://before-quit`), and on unmount.
  */
-export default function useAutosave<T>(save: (value: T) => void, delayMs: number): Autosave<T> {
+export default function useAutosave<T>(save: (value: T) => unknown, delayMs: number): Autosave<T> {
   // ref
   const saveRef = useRef(save);
 

@@ -148,9 +148,10 @@ function LoadedEditor({ page }: { page: Page }) {
   const handleOutlineSelect = (id: string) => {
     editor.setTextCursorPosition(id, 'start');
     editor.focus();
-    scrollerRef.current
-      ?.querySelector(`[data-id="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    scrollerRef.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
   };
 
   // memorize

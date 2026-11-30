@@ -125,7 +125,10 @@ export default function PageTreeRow({
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        className={cx(ACTION, 'shrink-0 transition-transform', { 'rotate-90': expanded, invisible: !hasChildren })}
+        className={cx(ACTION, 'shrink-0 motion-safe:transition-transform', {
+          'rotate-90': expanded,
+          invisible: !hasChildren,
+        })}
         onClick={stop(onToggle)}
       >
         <Icon name="chevron" size={12} />
@@ -169,7 +172,7 @@ export default function PageTreeRow({
         <div
           role="menu"
           aria-label={t.pages.rowMenu}
-          className="border-base-300 bg-card text-base-content absolute top-7 right-1 z-10 flex min-w-32 flex-col rounded-xl border p-1 font-normal shadow-[0_4px_24px_rgb(0_0_0/0.08)]"
+          className="border-base-300 bg-card text-base-content absolute top-7 right-1 z-10 flex min-w-32 flex-col rounded-xl border p-1 font-normal shadow-lg"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={handleMenuKeyDown}
           onBlur={(e) => {

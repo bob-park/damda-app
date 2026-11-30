@@ -66,10 +66,11 @@ export function usePageCreate({ onSuccess, onError }: QueryMutationHandle<Page> 
   return { createPage: mutate, isLoading: isPending };
 }
 
+/** Returns the promise so autosave can keep the title when a save fails. */
 export function usePageRename({ onSuccess, onError }: QueryMutationHandle<PageMeta> = {}) {
   const queryClient = useQueryClient();
 
-  const { mutate, isPending } = useMutation<PageMeta, AppError, { id: string; title: string }>({
+  const { mutateAsync, isPending } = useMutation<PageMeta, AppError, { id: string; title: string }>({
     mutationKey: ['pages', 'rename'],
     mutationFn: renamePage,
     onSuccess: (data) => {
@@ -82,7 +83,7 @@ export function usePageRename({ onSuccess, onError }: QueryMutationHandle<PageMe
     },
   });
 
-  return { renamePage: mutate, isLoading: isPending };
+  return { renamePage: mutateAsync, isLoading: isPending };
 }
 
 export function usePageIconUpdate({ onSuccess, onError }: QueryMutationHandle<PageMeta> = {}) {
@@ -108,7 +109,7 @@ export function usePageIconUpdate({ onSuccess, onError }: QueryMutationHandle<Pa
 export function usePageContentSave({ onSuccess, onError }: QueryMutationHandle<PageMeta> = {}) {
   const queryClient = useQueryClient();
 
-  const { mutate, isPending } = useMutation<PageMeta, AppError, { id: string; content: unknown[] }>({
+  const { mutateAsync, isPending } = useMutation<PageMeta, AppError, { id: string; content: unknown[] }>({
     mutationKey: ['pages', 'content', 'save'],
     mutationFn: savePageContent,
     onSuccess: (data) => {
@@ -121,7 +122,7 @@ export function usePageContentSave({ onSuccess, onError }: QueryMutationHandle<P
     },
   });
 
-  return { savePageContent: mutate, isLoading: isPending };
+  return { savePageContent: mutateAsync, isLoading: isPending };
 }
 
 export function usePageMove({ onSuccess, onError }: QueryMutationHandle<PageMeta> = {}) {

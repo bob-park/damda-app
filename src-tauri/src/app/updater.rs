@@ -155,6 +155,7 @@ pub async fn install_and_restart(app: &AppHandle) -> Result<(), String> {
     };
     update.install(bytes).map_err(|e| e.to_string())?;
     drop(pending);
+    crate::app::quit::flush_before_restart(app);
     app.restart();
 }
 

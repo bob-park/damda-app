@@ -5,8 +5,12 @@ export interface Autosave<T> {
   flush: () => void;
 }
 
-/** Debounced save: calls `save(value)` `delayMs` after the last `schedule(value)`. */
-export function createAutosave<T>(save: (value: T) => void, delayMs: number): Autosave<T> {
+/**
+ * Debounced save: calls `save(value)` `delayMs` after the last `schedule(value)`.
+ * When `save` returns a promise that rejects, the value becomes pending again (unless a newer
+ * one was scheduled), so the next flush retries it instead of dropping the edit.
+ */
+export function createAutosave<T>(save: (value: T) => unknown, delayMs: number): Autosave<T> {
   let pending: { value: T } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -17,7 +21,9 @@ export function createAutosave<T>(save: (value: T) => void, delayMs: number): Au
       const { value } = pending;
 
       pending = undefined;
-      save(value);
+      Promise.resolve(save(value)).catch(() => {
+        pending ??= { value };
+      });
     }
   };
 
