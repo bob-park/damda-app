@@ -133,3 +133,28 @@ test('an orphan dropped next to a root page gets no parent', () => {
 
   assert.deepEqual(dropTarget(pages, 'a', 'orphan', 'before'), { parentId: undefined, beforeId: 'orphan' });
 });
+
+test('rows of a database are left out of the tree', () => {
+  const pages = [
+    page('a'),
+    { ...page('db', undefined, 2), kind: 'database' as const },
+    page('row1', 'db'),
+    page('row1child', 'row1'),
+    { ...page('inner', 'a'), kind: 'database' as const },
+    page('row2', 'inner'),
+  ];
+  const tree = buildTree(pages);
+
+  assert.deepEqual(
+    tree.map((n) => [n.page.id, n.children.map((c) => c.page.id)]),
+    [
+      ['a', ['inner']],
+      ['db', []],
+    ],
+  );
+  // The rows did not become roots either.
+  assert.equal(
+    visibleRows(tree, new Set(['a', 'db', 'inner'])).some((n) => n.page.id.startsWith('row')),
+    false,
+  );
+});

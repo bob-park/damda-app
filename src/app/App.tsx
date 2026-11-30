@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import PageEditor from '@/domain/pages/components/PageEditor';
 import TabBar from '@/domain/pages/components/TabBar';
+import DatabaseView from '@/domain/pages/components/database/DatabaseView';
 import { usePages } from '@/domain/pages/queries/pages';
 import SearchDialog from '@/domain/search/components/SearchDialog';
 import { confirmQuit } from '@/domain/settings/apis/settings';
@@ -109,7 +110,12 @@ export default function App() {
           className="flex min-h-0 flex-1"
         >
           {activeTabId ? (
-            <PageEditor key={activeTabId} pageId={activeTabId} />
+            // A database page shows its views; every other page is a document.
+            pages.find((item) => item.id === activeTabId)?.kind === 'database' ? (
+              <DatabaseView key={activeTabId} pageId={activeTabId} />
+            ) : (
+              <PageEditor key={activeTabId} pageId={activeTabId} />
+            )
           ) : (
             <p className="text-muted m-auto max-w-xs text-center">{t.pages.nothingOpen}</p>
           )}

@@ -7,7 +7,7 @@ const IMAGE_PREFIX = 'attachment:';
 export const imageIcon = (file: string) => `${IMAGE_PREFIX}${file}`;
 
 /** A page's icon: its emoji, its image, or the default page glyph. Decorative. */
-export default function PageIcon({ page, size }: { page: { id: string; icon?: string }; size: number }) {
+export default function PageIcon({ page, size }: { page: { id: string; icon?: string; kind?: string }; size: number }) {
   // queries
   const file = page.icon?.startsWith(IMAGE_PREFIX) ? page.icon.slice(IMAGE_PREFIX.length) : undefined;
   const { url } = useAttachmentUrl(page.id, file);
@@ -24,13 +24,13 @@ export default function PageIcon({ page, size }: { page: { id: string; icon?: st
         style={{ width: size, height: size }}
       />
     ) : (
-      <Icon name="page" size={size} />
+      <Icon name={page.kind === 'database' ? 'database' : 'page'} size={size} />
     );
   }
 
   return page.icon ? (
     <span style={{ fontSize: size, lineHeight: 1 }}>{page.icon}</span>
   ) : (
-    <Icon name="page" size={size} />
+    <Icon name={page.kind === 'database' ? 'database' : 'page'} size={size} />
   );
 }

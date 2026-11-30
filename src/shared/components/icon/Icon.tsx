@@ -50,6 +50,12 @@ const PATHS = {
       <path d="m20 20-4.5-4.5" />
     </>
   ),
+  database: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18M9 5v14" />
+    </>
+  ),
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
 } satisfies Record<string, ReactNode>;
 

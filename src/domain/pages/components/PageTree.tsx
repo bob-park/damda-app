@@ -1,9 +1,10 @@
 import { type KeyboardEvent, useMemo, useState } from 'react';
 
-import { usePageCreate, usePageMove, usePageTrash, usePages } from '@/domain/pages/queries/pages';
+import { useDatabaseCreate, usePageCreate, usePageMove, usePageTrash, usePages } from '@/domain/pages/queries/pages';
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
+import { defaultDatabase } from '@/utils/database';
 import { pageLink } from '@/utils/pageLink';
 import { type DropZone, type MoveAction, buildTree, dropTarget, moveTarget, visibleRows } from '@/utils/pageTree';
 
@@ -43,6 +44,7 @@ export default function PageTree() {
   const { movePage } = usePageMove();
   // The tabs of the trashed pages close when the refetched list no longer has them (App prunes).
   const { trashPage } = usePageTrash();
+  const { createDatabase } = useDatabaseCreate({ onSuccess: (page) => openPage(page.id) });
 
   // memorize
   const rows = useMemo(() => visibleRows(buildTree(pages), new Set(expandedIds)), [pages, expandedIds]);
@@ -142,6 +144,21 @@ export default function PageTree() {
       >
         <Icon name="plus" size={14} />
         {t.pages.newPage}
+      </button>
+      <button
+        type="button"
+        className="text-muted hover:bg-subtle flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5"
+        onClick={() =>
+          createDatabase({
+            database: defaultDatabase(
+              { title: t.database.titleProperty, tags: t.database.tagsProperty, view: t.database.views.table },
+              () => crypto.randomUUID(),
+            ),
+          })
+        }
+      >
+        <Icon name="database" size={14} />
+        {t.database.new}
       </button>
       {rows.length === 0 && !isLoading ? (
         <p className="text-muted px-1.5 py-1">{t.pages.empty}</p>

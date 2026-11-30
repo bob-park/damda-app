@@ -24,6 +24,7 @@ export function ancestorIds(pages: PageMeta[], id: string): string[] {
 /**
  * Children sorted by position. A page whose parent is absent from `pages` becomes a root,
  * and so does every page on a parent cycle, so nothing ever disappears from the tree.
+ * The rows of a database (its child pages, and whatever is under them) are left out.
  */
 export function buildTree(pages: PageMeta[]): TreeNode[] {
   const byId = new Map(pages.map((page) => [page.id, page]));
@@ -47,6 +48,11 @@ export function buildTree(pages: PageMeta[]): TreeNode[] {
   };
 
   for (const page of pages) {
+    // A database's children are its rows: they are opened from its views, not from the tree.
+    if (page.parentId && byId.get(page.parentId)?.kind === 'database') {
+      continue;
+    }
+
     if (!page.parentId || !byId.has(page.parentId) || isOnCycle(page)) {
       roots.push(page);
     } else {
