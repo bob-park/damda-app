@@ -55,7 +55,8 @@ pub fn storage_status(app: AppHandle, state: State<AppState>) -> AppResult<Stora
     })
 }
 
-#[tauri::command]
+/// Off the main thread: it copies every note and attachment.
+#[tauri::command(async)]
 pub fn move_to_icloud(app: AppHandle, state: State<AppState>) -> AppResult<()> {
     let data_dir = app
         .path()

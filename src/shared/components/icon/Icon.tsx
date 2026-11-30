@@ -57,6 +57,7 @@ const PATHS = {
     </>
   ),
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
+  warning: <path d="M12 4 3 19h18L12 4ZM12 10v4M12 16.5v.5" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

@@ -1,11 +1,12 @@
 import { openSettings } from '@/domain/settings/apis/settings';
 import { useStorageStatus } from '@/domain/storage/queries/storage';
+import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
 import cx from 'classnames';
 
 /**
- * Where the notes are saved: gray on this Mac only, green in iCloud, red when something needs
+ * Where the notes are saved: a gray ring on this Mac only, a green dot in iCloud, a red sign when something needs
  * the user. Opens the iCloud settings. `compact` shows the dot alone (collapsed sidebar).
  */
 export default function SyncStatusRow({ compact = false }: { compact?: boolean }) {
@@ -17,16 +18,21 @@ export default function SyncStatusRow({ compact = false }: { compact?: boolean }
 
   const kind = !status || status.mode === 'local' ? 'local' : status.problems > 0 ? 'problem' : 'icloud';
   const label = { local: t.sync.localOnly, icloud: t.sync.icloud, problem: t.sync.problem }[kind];
-  const dot = (
-    <span
-      aria-hidden="true"
-      className={cx('size-2 shrink-0 rounded-full', {
-        'bg-neutral': kind === 'local',
-        'bg-success': kind === 'icloud',
-        'bg-error': kind === 'problem',
-      })}
-    />
-  );
+  // Each state has its own shape, not only its own color: a ring, a dot, a warning sign.
+  const dot =
+    kind === 'problem' ? (
+      <span aria-hidden="true" className="text-error -mx-0.5 flex shrink-0">
+        <Icon name="warning" size={12} />
+      </span>
+    ) : (
+      <span
+        aria-hidden="true"
+        className={cx('size-2 shrink-0 rounded-full', {
+          'border-neutral border-[1.5px]': kind === 'local',
+          'bg-success': kind === 'icloud',
+        })}
+      />
+    );
 
   // handle
   const handleOpen = () => {

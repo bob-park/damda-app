@@ -12,9 +12,12 @@ pub fn list_pages(state: State<AppState>, workspace_id: String) -> AppResult<Vec
     super::list(&state.db.lock().unwrap(), &workspace_id)
 }
 
-#[tauri::command]
+/// Off the main thread, and without the database while the file is read: in iCloud a page
+/// may have to be downloaded first, and the window must not freeze for that.
+#[tauri::command(async)]
 pub fn get_page(state: State<AppState>, id: String) -> AppResult<Page> {
-    super::get(&state.db.lock().unwrap(), &state.notes(), &id)
+    let folder = super::folder_of(&state.db.lock().unwrap(), &state.notes(), &id)?;
+    super::read_in(&folder, &id)
 }
 
 #[tauri::command]

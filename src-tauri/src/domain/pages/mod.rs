@@ -93,6 +93,16 @@ pub fn drop_index(conn: &Connection, ws_id: &str) -> AppResult<()> {
     repository::delete_workspace(conn, ws_id)
 }
 
+/// The folder of the workspace that holds page `id`. With `read_in`, lets a caller read the
+/// file without holding the database: a file iCloud has not downloaded can take a while.
+pub fn folder_of(conn: &Connection, notes: &Path, id: &str) -> AppResult<PathBuf> {
+    Ok(locate(conn, notes, id)?.1)
+}
+
+pub fn read_in(folder: &Path, id: &str) -> AppResult<Page> {
+    store::read(folder, id)
+}
+
 pub fn get(conn: &Connection, notes: &Path, id: &str) -> AppResult<Page> {
     let (_, root) = locate(conn, notes, id)?;
     store::read(&root, id)
