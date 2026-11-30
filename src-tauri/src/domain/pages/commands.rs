@@ -14,7 +14,7 @@ pub fn list_pages(state: State<AppState>, workspace_id: String) -> AppResult<Vec
 
 #[tauri::command]
 pub fn get_page(state: State<AppState>, id: String) -> AppResult<Page> {
-    super::get(&state.db.lock().unwrap(), &state.notes_dir, &id)
+    super::get(&state.db.lock().unwrap(), &state.notes(), &id)
 }
 
 #[tauri::command]
@@ -25,7 +25,7 @@ pub fn create_page(
 ) -> AppResult<Page> {
     super::create(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &workspace_id,
         parent_id.as_deref(),
     )
@@ -33,7 +33,7 @@ pub fn create_page(
 
 #[tauri::command]
 pub fn rename_page(state: State<AppState>, id: String, title: String) -> AppResult<PageMeta> {
-    super::rename(&state.db.lock().unwrap(), &state.notes_dir, &id, &title)
+    super::rename(&state.db.lock().unwrap(), &state.notes(), &id, &title)
 }
 
 #[tauri::command]
@@ -44,7 +44,7 @@ pub fn set_page_icon(
 ) -> AppResult<PageMeta> {
     super::set_icon(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &id,
         icon.as_deref(),
     )
@@ -56,7 +56,7 @@ pub fn save_page_content(
     id: String,
     content: serde_json::Value,
 ) -> AppResult<PageMeta> {
-    super::save_content(&state.db.lock().unwrap(), &state.notes_dir, &id, content)
+    super::save_content(&state.db.lock().unwrap(), &state.notes(), &id, content)
 }
 
 #[tauri::command]
@@ -68,7 +68,7 @@ pub fn move_page(
 ) -> AppResult<PageMeta> {
     super::move_to(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &id,
         parent_id.as_deref(),
         before_id.as_deref(),
@@ -77,12 +77,12 @@ pub fn move_page(
 
 #[tauri::command]
 pub fn trash_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
-    super::trash(&state.db.lock().unwrap(), &state.notes_dir, &id)
+    super::trash(&state.db.lock().unwrap(), &state.notes(), &id)
 }
 
 #[tauri::command]
 pub fn restore_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
-    super::restore(&state.db.lock().unwrap(), &state.notes_dir, &id)
+    super::restore(&state.db.lock().unwrap(), &state.notes(), &id)
 }
 
 #[tauri::command]
@@ -92,7 +92,7 @@ pub fn list_trash(state: State<AppState>, workspace_id: String) -> AppResult<Vec
 
 #[tauri::command]
 pub fn purge_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
-    super::purge(&state.db.lock().unwrap(), &state.notes_dir, &id)
+    super::purge(&state.db.lock().unwrap(), &state.notes(), &id)
 }
 
 #[tauri::command]
@@ -103,7 +103,7 @@ pub fn set_page_cover(
 ) -> AppResult<PageMeta> {
     super::set_cover(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &id,
         cover.as_deref(),
     )
@@ -118,7 +118,7 @@ pub fn create_database(
 ) -> AppResult<Page> {
     super::create_database(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &workspace_id,
         parent_id.as_deref(),
         database,
@@ -131,7 +131,7 @@ pub fn set_database(
     id: String,
     database: serde_json::Value,
 ) -> AppResult<Page> {
-    super::set_database(&state.db.lock().unwrap(), &state.notes_dir, &id, database)
+    super::set_database(&state.db.lock().unwrap(), &state.notes(), &id, database)
 }
 
 #[tauri::command]
@@ -140,7 +140,7 @@ pub fn patch_page_properties(
     id: String,
     patch: serde_json::Map<String, serde_json::Value>,
 ) -> AppResult<PageMeta> {
-    super::patch_properties(&state.db.lock().unwrap(), &state.notes_dir, &id, patch)
+    super::patch_properties(&state.db.lock().unwrap(), &state.notes(), &id, patch)
 }
 
 /// The file is the raw request body (no JSON round trip for megabytes of image); the page id
@@ -161,7 +161,7 @@ pub fn save_attachment(state: State<AppState>, request: Request<'_>) -> AppResul
     };
     super::save_attachment(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         header("x-page-id"),
         header("x-file-name"),
         bytes,
@@ -171,8 +171,7 @@ pub fn save_attachment(state: State<AppState>, request: Request<'_>) -> AppResul
 /// Absolute path of an attachment, for the webview's asset protocol.
 #[tauri::command]
 pub fn attachment_path(state: State<AppState>, page_id: String, file: String) -> AppResult<String> {
-    let path =
-        super::attachment_path(&state.db.lock().unwrap(), &state.notes_dir, &page_id, &file)?;
+    let path = super::attachment_path(&state.db.lock().unwrap(), &state.notes(), &page_id, &file)?;
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -185,8 +184,7 @@ pub fn open_attachment(
     page_id: String,
     file: String,
 ) -> AppResult<()> {
-    let path =
-        super::attachment_path(&state.db.lock().unwrap(), &state.notes_dir, &page_id, &file)?;
+    let path = super::attachment_path(&state.db.lock().unwrap(), &state.notes(), &page_id, &file)?;
     if !path.is_file() {
         return Err(AppError::NotFound(format!("attachment {file}")));
     }

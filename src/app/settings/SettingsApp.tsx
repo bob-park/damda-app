@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import AutostartSwitch from '@/app/settings/_components/AutostartSwitch';
+import CloudSection from '@/app/settings/_components/CloudSection';
 import Tabs, { type SettingsTab } from '@/app/settings/_components/Tabs';
 import ThemePicker from '@/app/settings/_components/ThemePicker';
 import UpdateSection from '@/domain/updater/components/UpdateSection';
@@ -24,7 +25,7 @@ export default function SettingsApp() {
     // The window is hidden, not destroyed, on close; every open starts on the tab it was
     // asked for, or the general tab.
     const unlisten = listen<string | null>('settings://opened', (e) =>
-      setTab(e.payload === 'updates' ? 'updates' : 'general'),
+      setTab(e.payload === 'updates' || e.payload === 'icloud' ? e.payload : 'general'),
     );
 
     return () => {
@@ -57,6 +58,11 @@ export default function SettingsApp() {
             <SettingRow label={t.settings.launchAtLogin}>
               <AutostartSwitch />
             </SettingRow>
+          </SettingSection>
+        )}
+        {tab === 'icloud' && (
+          <SettingSection>
+            <CloudSection />
           </SettingSection>
         )}
         {tab === 'updates' && (

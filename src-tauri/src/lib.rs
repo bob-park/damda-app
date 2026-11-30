@@ -3,8 +3,7 @@ mod domain;
 mod shared;
 
 use app::state::AppState;
-use domain::{bookmarks, pages, search, settings, tags, workspaces};
-use std::sync::Mutex;
+use domain::{bookmarks, pages, search, settings, storage, tags, workspaces};
 use tauri::Manager;
 
 pub fn run() {
@@ -31,15 +30,24 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             let conn = shared::db::open(&data_dir.join("app.db"))?;
             // The page files are the truth; bring the index in line with them on every start.
-            let notes_dir = data_dir.join("notes");
-            let default_workspace =
-                app::i18n::labels(app::i18n::resolve(settings::locale(&conn)?)).default_workspace;
-            workspaces::store::init(&notes_dir, default_workspace)?;
-            workspaces::reindex_all(&conn, &notes_dir)?;
-            app.manage(AppState {
-                db: Mutex::new(conn),
-                notes_dir,
-            });
+            let home = app.path().home_dir()?;
+            let mode = storage::mode(&conn)?;
+            let notes_dir = storage::notes_dir(mode, &data_dir, &home, cfg!(debug_assertions));
+            // An iCloud folder that is away (signed out, access taken back) is left alone:
+            // creating it here would put a plain folder where iCloud Drive belongs.
+            let reachable = mode == storage::Mode::Local
+                || storage::location::availability(&home) == storage::CloudAvailability::Available;
+            if reachable {
+                let default_workspace =
+                    app::i18n::labels(app::i18n::resolve(settings::locale(&conn)?))
+                        .default_workspace;
+                workspaces::store::init(&notes_dir, default_workspace)?;
+                workspaces::reindex_all(&conn, &notes_dir)?;
+            }
+            if mode == storage::Mode::Icloud {
+                let _ = app.asset_protocol_scope().allow_directory(&notes_dir, true);
+            }
+            app.manage(AppState::new(conn, notes_dir));
             // After manage(): menu labels read the stored language.
             #[cfg(target_os = "macos")]
             {
@@ -68,6 +76,8 @@ pub fn run() {
             settings::commands::set_locale,
             settings::commands::get_auto_update,
             settings::commands::set_auto_update,
+            storage::commands::storage_status,
+            storage::commands::move_to_icloud,
             workspaces::commands::list_workspaces,
             workspaces::commands::create_workspace,
             workspaces::commands::rename_workspace,

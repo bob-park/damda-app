@@ -8,6 +8,8 @@ interface ConfirmDialogProps {
   body?: string;
   /** Label of the button that does the irreversible thing. */
   confirmLabel: string;
+  /** `primary` for a big step that destroys nothing. */
+  tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -16,7 +18,15 @@ interface ConfirmDialogProps {
  * Asks before something that cannot be undone. A native modal `<dialog>`: focus is trapped,
  * Escape cancels, and focus starts on Cancel so Enter alone never destroys anything.
  */
-export default function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+export default function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirmLabel,
+  tone = 'danger',
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
   // ref
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -61,7 +71,7 @@ export default function ConfirmDialog({ open, title, body, confirmLabel, onConfi
         </button>
         <button
           type="button"
-          className="bg-error text-error-content cursor-pointer rounded-xl px-3.5 py-2 font-semibold"
+          className={`${tone === 'danger' ? 'bg-error text-error-content' : 'bg-primary text-primary-content'} cursor-pointer rounded-xl px-3.5 py-2 font-semibold`}
           onClick={onConfirm}
         >
           {confirmLabel}

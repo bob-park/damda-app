@@ -2,7 +2,7 @@
 export const en = {
   settings: {
     title: 'Settings',
-    tabs: { general: 'General', updates: 'Updates' },
+    tabs: { general: 'General', icloud: 'iCloud', updates: 'Updates' },
     theme: 'Theme',
     language: 'Language',
     launchAtLogin: 'Launch at login',
@@ -207,6 +207,22 @@ export const en = {
   },
   sync: {
     localOnly: 'Saved on this Mac only',
+    icloud: 'Saved in iCloud',
+    problem: 'iCloud needs attention',
+  },
+  cloud: {
+    local: 'Notes are saved on this Mac only',
+    icloud: 'Notes are saved in iCloud Drive',
+    away: 'The iCloud folder can’t be reached',
+    move: 'Move to iCloud',
+    moving: 'Moving…',
+    confirmTitle: 'Move your notes to iCloud Drive?',
+    confirmBody:
+      'Your notes are copied to the Damda folder in iCloud Drive, and Damda uses that folder from then on. The copy on this Mac is kept.',
+    available: '',
+    noDrive: 'iCloud Drive is off. Turn it on in System Settings › Apple Account › iCloud.',
+    noAccess:
+      'Damda isn’t allowed to use iCloud Drive. Allow it in System Settings › Privacy & Security › Files and Folders.',
   },
   /** Keyed by `AppError.code` (src-tauri/src/shared/error.rs). */
   errors: {

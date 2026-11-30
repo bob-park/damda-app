@@ -15,7 +15,7 @@ pub fn list_tags(state: State<AppState>, workspace_id: String) -> AppResult<Vec<
 pub fn create_tag(state: State<AppState>, workspace_id: String, name: String) -> AppResult<Tag> {
     super::create(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &workspace_id,
         &name,
     )
@@ -30,7 +30,7 @@ pub fn update_tag(
 ) -> AppResult<Tag> {
     super::update(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &id,
         name.as_deref(),
         color.as_deref(),
@@ -39,7 +39,7 @@ pub fn update_tag(
 
 #[tauri::command]
 pub fn delete_tag(state: State<AppState>, id: String) -> AppResult<()> {
-    super::delete(&state.db.lock().unwrap(), &state.notes_dir, &id)
+    super::delete(&state.db.lock().unwrap(), &state.notes(), &id)
 }
 
 #[tauri::command]
@@ -50,7 +50,7 @@ pub fn set_page_tags(
 ) -> AppResult<PageMeta> {
     super::set_page_tags(
         &state.db.lock().unwrap(),
-        &state.notes_dir,
+        &state.notes(),
         &page_id,
         &tag_ids,
     )

@@ -3,7 +3,7 @@ import type { Dict } from '@/shared/i18n/en';
 export const ko: Dict = {
   settings: {
     title: '설정',
-    tabs: { general: '일반', updates: '업데이트' },
+    tabs: { general: '일반', icloud: 'iCloud', updates: '업데이트' },
     theme: '테마',
     language: '언어',
     launchAtLogin: '로그인 시 자동 실행',
@@ -208,6 +208,22 @@ export const ko: Dict = {
   },
   sync: {
     localOnly: '이 Mac에만 저장됨',
+    icloud: 'iCloud에 저장됨',
+    problem: 'iCloud 확인 필요',
+  },
+  cloud: {
+    local: '노트를 이 Mac에만 저장하고 있어요',
+    icloud: '노트를 iCloud Drive에 저장하고 있어요',
+    away: 'iCloud 폴더에 접근할 수 없어요',
+    move: 'iCloud로 옮기기',
+    moving: '옮기는 중…',
+    confirmTitle: '노트를 iCloud Drive로 옮길까요?',
+    confirmBody:
+      '노트를 iCloud Drive의 Damda 폴더로 복사하고, 그때부터 그 폴더를 사용해요. 이 Mac에 있던 사본은 그대로 남겨 둬요.',
+    available: '',
+    noDrive: 'iCloud Drive가 꺼져 있어요. 시스템 설정 › Apple 계정 › iCloud에서 켜 주세요.',
+    noAccess:
+      'Damda가 iCloud Drive를 사용할 권한이 없어요. 시스템 설정 › 개인정보 보호 및 보안 › 파일 및 폴더에서 허용해 주세요.',
   },
   errors: {
     INVALID_INPUT: '허용되지 않는 값이에요.',

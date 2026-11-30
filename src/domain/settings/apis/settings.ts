@@ -2,7 +2,7 @@ import type { LocalePref, ThemePref } from '@/domain/settings/apis/settings.dto'
 import call from '@/shared/api';
 
 /** Shows the settings window on `tab` (the first tab when omitted). */
-export async function openSettings(tab?: 'general' | 'updates') {
+export async function openSettings(tab?: 'general' | 'updates' | 'icloud') {
   return call<void>('open_settings', { tab });
 }
 

@@ -12,15 +12,15 @@ pub fn list_workspaces(state: State<AppState>) -> AppResult<Vec<Workspace>> {
 
 #[tauri::command]
 pub fn create_workspace(state: State<AppState>, name: String) -> AppResult<Workspace> {
-    super::create(&state.db.lock().unwrap(), &state.notes_dir, &name)
+    super::create(&state.db.lock().unwrap(), &state.notes(), &name)
 }
 
 #[tauri::command]
 pub fn rename_workspace(state: State<AppState>, id: String, name: String) -> AppResult<Workspace> {
-    super::rename(&state.db.lock().unwrap(), &state.notes_dir, &id, &name)
+    super::rename(&state.db.lock().unwrap(), &state.notes(), &id, &name)
 }
 
 #[tauri::command]
 pub fn delete_workspace(state: State<AppState>, id: String) -> AppResult<()> {
-    super::delete(&state.db.lock().unwrap(), &state.notes_dir, &id)
+    super::delete(&state.db.lock().unwrap(), &state.notes(), &id)
 }
