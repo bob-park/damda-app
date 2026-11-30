@@ -7,6 +7,7 @@ import {
   getStorageStatus,
   listVersions,
   moveToIcloud,
+  moveToLocal,
   restoreVersion,
 } from '@/domain/storage/apis/storage';
 import type { PageVersion, StorageStatus, VersionKind } from '@/domain/storage/apis/storage.dto';
@@ -50,6 +51,17 @@ export function useMoveToIcloud({ onSuccess, onError }: QueryMutationHandle<void
   });
 
   return { moveToIcloud: () => mutate(), isLoading: isPending };
+}
+
+export function useMoveToLocal({ onSuccess, onError }: QueryMutationHandle<void> = {}) {
+  const { mutate, isPending } = useMutation<void, AppError>({
+    mutationKey: ['storage', 'moveToLocal'],
+    mutationFn: moveToLocal,
+    onSuccess: (data) => onSuccess?.(data),
+    onError: (err) => onError?.(err),
+  });
+
+  return { moveToLocal: () => mutate(), isLoading: isPending };
 }
 
 const NO_VERSIONS: PageVersion[] = [];

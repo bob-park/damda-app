@@ -237,6 +237,11 @@ export const en = {
     problem: 'iCloud needs attention',
   },
   cloud: {
+    label: 'Save in iCloud Drive',
+    offConfirmTitle: 'Stop using iCloud Drive?',
+    offConfirmBody:
+      'Your notes are copied to this Mac, and Damda saves them only here from then on. The copy in iCloud Drive is kept. If you turn this on again later, pages you changed on this Mac in between are kept beside the iCloud versions.',
+    turnOff: 'Turn off',
     local: 'Notes are saved on this Mac only',
     icloud: 'Notes are saved in iCloud Drive',
     away: 'The iCloud folder can’t be reached',

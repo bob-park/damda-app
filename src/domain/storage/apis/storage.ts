@@ -10,6 +10,11 @@ export async function moveToIcloud() {
   return call<void>('move_to_icloud');
 }
 
+/** Copies the notes back to this Mac and stops using iCloud Drive. The iCloud folder is kept. */
+export async function moveToLocal() {
+  return call<void>('move_to_local');
+}
+
 export async function listVersions(kindName: VersionKind) {
   return call<PageVersion[]>('list_versions', { kindName });
 }

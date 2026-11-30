@@ -67,6 +67,43 @@ pub fn move_to_icloud(
     Ok(cloud)
 }
 
+/// Stops using iCloud Drive: the notes are copied back to this Mac and the app uses that copy.
+/// The iCloud folder is left as it is (other Macs may use it). A `notes` folder already here
+/// is set aside first, never merged or deleted. Until the switch, a failure leaves the app on
+/// iCloud. Returns the new notes folder.
+pub fn move_to_local(
+    conn: &Connection,
+    data_dir: &Path,
+    home: &Path,
+    debug: bool,
+    now_secs: u64,
+) -> AppResult<PathBuf> {
+    if mode(conn)? == Mode::Local {
+        return Err(AppError::InvalidInput(
+            "the notes are already on this Mac".into(),
+        ));
+    }
+    // Without the folder there is nothing to copy, and saves may be waiting for it.
+    if location::availability(home) != CloudAvailability::Available {
+        return Err(AppError::InvalidInput(
+            "iCloud Drive is not available".into(),
+        ));
+    }
+    let local = notes_dir(Mode::Local, data_dir, home, debug);
+    let cloud = notes_dir(Mode::Icloud, data_dir, home, debug);
+    fs::metadata(&cloud)?;
+    if local.exists() {
+        fs::rename(
+            &local,
+            data_dir.join(format!("notes.before-local-{now_secs}")),
+        )?;
+    }
+    location::copy_notes(&cloud, &local)?;
+    workspaces::reindex_all(conn, &local)?;
+    set_mode(conn, Mode::Local)?;
+    Ok(local)
+}
+
 /// Conflict copies or backups, newest first. Empty while the notes are on this Mac only.
 pub fn versions(kind: tracker::Kind) -> Vec<tracker::Version> {
     tracker::with(|t| t.versions(kind)).unwrap_or_default()
@@ -153,6 +190,41 @@ mod tests {
         assert_eq!(mode(&conn).unwrap(), Mode::Local);
         assert!(data.join("notes/format.json").exists());
         assert!(!home.join("Library").exists());
+    }
+
+    #[test]
+    fn moving_back_copies_the_icloud_notes_here_and_leaves_icloud_alone() {
+        let (_dir, conn, data, home) = setup();
+        let cloud = move_to_icloud(&conn, &data, &home, true, 42).unwrap();
+        // Written while in iCloud, and a stale local folder left by an earlier version.
+        std::fs::write(cloud.join("later.txt"), "x").unwrap();
+        std::fs::create_dir_all(data.join("notes")).unwrap();
+        std::fs::write(data.join("notes/stale.txt"), "old").unwrap();
+        let before = workspaces::list(&conn).unwrap();
+
+        let local = move_to_local(&conn, &data, &home, true, 50).unwrap();
+
+        assert_eq!(local, data.join("notes"));
+        assert_eq!(mode(&conn).unwrap(), Mode::Local);
+        assert!(local.join("later.txt").exists());
+        assert!(!local.join("stale.txt").exists());
+        assert!(data.join("notes.before-local-50/stale.txt").exists());
+        assert!(cloud.join("format.json").exists());
+        assert_eq!(workspaces::list(&conn).unwrap(), before);
+        // A second move back has nothing to do.
+        assert!(move_to_local(&conn, &data, &home, true, 51).is_err());
+    }
+
+    #[test]
+    fn moving_back_without_the_icloud_folder_changes_nothing() {
+        let (_dir, conn, data, home) = setup();
+        move_to_icloud(&conn, &data, &home, true, 42).unwrap();
+        std::fs::remove_dir_all(home.join("Library")).unwrap();
+
+        assert!(move_to_local(&conn, &data, &home, true, 50).is_err());
+
+        assert_eq!(mode(&conn).unwrap(), Mode::Icloud);
+        assert!(!data.join("notes").exists());
     }
 
     /// The only test that uses the app-wide tracker (others would race for it).

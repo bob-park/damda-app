@@ -91,6 +91,7 @@ pub fn run() {
             notion::commands::notion_cancel,
             storage::commands::storage_status,
             storage::commands::move_to_icloud,
+            storage::commands::move_to_local,
             storage::commands::list_versions,
             storage::commands::restore_version,
             storage::commands::discard_conflict,

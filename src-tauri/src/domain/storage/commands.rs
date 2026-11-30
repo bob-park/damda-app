@@ -79,6 +79,31 @@ pub fn move_to_icloud(app: AppHandle, state: State<AppState>) -> AppResult<()> {
     Ok(())
 }
 
+/// Off the main thread: it copies every note and attachment back.
+#[tauri::command(async)]
+pub fn move_to_local(app: AppHandle, state: State<AppState>) -> AppResult<()> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| AppError::InvalidInput(format!("no app data folder: {e}")))?;
+    // The lock is held for the whole move, so no save lands in the folder being left.
+    let conn = state.db.lock().unwrap();
+    // Saves that waited for the folder are written to it first, so the copy has them.
+    tracker::with(|t| t.scan(std::time::SystemTime::now(), now_ms()));
+    let local = super::move_to_local(
+        &conn,
+        &data_dir,
+        &home(&app)?,
+        cfg!(debug_assertions),
+        now_ms() / 1000,
+    )?;
+    let _ = app.asset_protocol_scope().allow_directory(&local, true);
+    tracker::deactivate();
+    state.set_notes(local);
+    let _ = app.emit(STORAGE_CHANGED, ());
+    Ok(())
+}
+
 /// `kind` is `conflict` or `backup`.
 #[tauri::command]
 pub fn list_versions(kind_name: String) -> AppResult<Vec<Version>> {

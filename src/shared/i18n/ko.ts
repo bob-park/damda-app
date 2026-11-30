@@ -238,6 +238,11 @@ export const ko: Dict = {
     problem: 'iCloud 확인 필요',
   },
   cloud: {
+    label: 'iCloud Drive에 저장',
+    offConfirmTitle: 'iCloud Drive 사용을 끌까요?',
+    offConfirmBody:
+      '노트를 이 Mac으로 복사하고, 그때부터 이 Mac에만 저장해요. iCloud Drive에 있는 사본은 그대로 남겨 둬요. 나중에 다시 켜면 그 사이 이 Mac에서 바꾼 페이지는 iCloud의 버전과 나란히 보관돼요.',
+    turnOff: '끄기',
     local: '노트를 이 Mac에만 저장하고 있어요',
     icloud: '노트를 iCloud Drive에 저장하고 있어요',
     away: 'iCloud 폴더에 접근할 수 없어요',

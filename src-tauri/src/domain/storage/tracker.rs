@@ -610,6 +610,11 @@ pub fn activate(tracker: Tracker) {
     *ACTIVE.lock().unwrap() = Some(tracker);
 }
 
+/// The notes left iCloud: nothing is tracked any more. What it kept under `sync` stays.
+pub fn deactivate() {
+    *ACTIVE.lock().unwrap() = None;
+}
+
 /// Runs `f` on the active tracker, if any.
 pub fn with<R>(f: impl FnOnce(&mut Tracker) -> R) -> Option<R> {
     ACTIVE.lock().unwrap().as_mut().map(f)

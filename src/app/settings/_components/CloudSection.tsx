@@ -4,6 +4,7 @@ import type { PageVersion } from '@/domain/storage/apis/storage.dto';
 import {
   useConflictDiscard,
   useMoveToIcloud,
+  useMoveToLocal,
   useStorageStatus,
   useVersionRestore,
   useVersions,
@@ -11,9 +12,10 @@ import {
 import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Button from '@/shared/components/settings/Button';
 import SettingRow from '@/shared/components/settings/SettingRow';
+import Switch from '@/shared/components/settings/Switch';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
-/** Where the notes are saved, and the one-way move into iCloud Drive. */
+/** Whether the notes are saved in iCloud Drive, as a switch: on moves them there, off back. */
 export default function CloudSection() {
   // state
   const [confirming, setConfirming] = useState(false);
@@ -23,7 +25,8 @@ export default function CloudSection() {
 
   // queries
   const { status } = useStorageStatus();
-  const { moveToIcloud, isLoading } = useMoveToIcloud();
+  const { moveToIcloud, isLoading: isMovingIn } = useMoveToIcloud();
+  const { moveToLocal, isLoading: isMovingOut } = useMoveToLocal();
   const { versions: conflicts } = useVersions('conflict');
   const { versions: backups } = useVersions('backup');
   const { restoreVersion, isLoading: isRestoring } = useVersionRestore();
@@ -37,7 +40,9 @@ export default function CloudSection() {
   const when = (version: PageVersion) =>
     new Date(version.at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const name = (version: PageVersion) => version.title || t.pages.untitled;
-  const state = status.mode === 'local' ? t.cloud.local : away ? t.cloud.away : t.cloud.icloud;
+  const on = status.mode === 'icloud';
+  const isLoading = isMovingIn || isMovingOut;
+  const state = isLoading ? t.cloud.moving : !on ? t.cloud.local : away ? t.cloud.away : t.cloud.icloud;
 
   return (
     <>
@@ -45,21 +50,23 @@ export default function CloudSection() {
       <ConfirmDialog
         open={confirming}
         tone="primary"
-        title={t.cloud.confirmTitle}
-        body={t.cloud.confirmBody}
-        confirmLabel={t.cloud.move}
+        title={on ? t.cloud.offConfirmTitle : t.cloud.confirmTitle}
+        body={on ? t.cloud.offConfirmBody : t.cloud.confirmBody}
+        confirmLabel={on ? t.cloud.turnOff : t.cloud.move}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          moveToIcloud();
+          (on ? moveToLocal : moveToIcloud)();
         }}
       />
-      <SettingRow label={state} hint={status.path}>
-        {status.mode === 'local' && !away && (
-          <Button disabled={isLoading} onClick={() => setConfirming(true)}>
-            {isLoading ? t.cloud.moving : t.cloud.move}
-          </Button>
-        )}
+      <SettingRow label={t.cloud.label} hint={state}>
+        {/* Either way needs the iCloud folder: to copy into, or to copy back from. */}
+        <Switch
+          ariaLabel={t.cloud.label}
+          checked={on}
+          disabled={isLoading || away}
+          onChange={() => setConfirming(true)}
+        />
       </SettingRow>
       {away && <p className="text-muted py-3 text-[12px]">{t.cloud[status.availability]}</p>}
       {conflicts.length > 0 && (
