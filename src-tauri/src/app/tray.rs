@@ -69,7 +69,7 @@ pub fn refresh(app: &AppHandle) {
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         "open" => window::show_main(app),
-        "settings" => window::show_settings(app),
+        "settings" => window::show_settings(app, None),
         "update"
             if app
                 .state::<updater::UpdateState>()

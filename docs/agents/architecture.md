@@ -64,6 +64,10 @@ Dependencies point one way: `commands → domain core → shared`. The app shell
 | `main` | `src/app/App.tsx` (icon rail, page tree, tabs, block editor, outline) | launch, tray "Open", Dock click (`RunEvent::Reopen`), second launch |
 | `settings` | `src/app/settings/SettingsApp.tsx` | `Cmd+,` app menu (macOS), `Ctrl+,` keydown (`useSettingsShortcut`), tray "Settings" |
 
+Both windows use `titleBarStyle: Overlay` + `hiddenTitle`: there is no title bar, the traffic lights sit over the page, and the page marks its own drag areas with `data-tauri-drag-region` (rail, the strip above the page tree, the tab bar's empty space; the title row in Settings). This needs `core:window:allow-start-dragging` in `capabilities/default.json`. When the sidebar is collapsed the tab bar starts right of the traffic lights.
+
+The rail shows an update button when `update://status` is `ready`; it opens Settings on the Updates tab (`open_settings { tab }` → `settings://opened` payload).
+
 Closing any window **hides** it (`window::hide_on_close`); the app lives in the tray until "Quit". `show_settings` emits `settings://opened` so the page resets to its first tab.
 
 **Quitting** (`app/quit.rs`): the first `RunEvent::ExitRequested` (Cmd+Q, tray Quit, restart) is held for 400 ms while `app://before-quit` is emitted; `useAutosave` flushes pending edits on it, then the app exits. Without this, an edit typed less than a second before quitting is lost.

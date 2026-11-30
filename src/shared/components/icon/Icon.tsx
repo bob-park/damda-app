@@ -29,6 +29,12 @@ const PATHS = {
       <circle cx="19" cy="12" r="1" />
     </>
   ),
+  download: (
+    <>
+      <path d="M12 3v12M7 10l5 5 5-5" />
+      <path d="M5 21h14" />
+    </>
+  ),
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
 } satisfies Record<string, ReactNode>;
 

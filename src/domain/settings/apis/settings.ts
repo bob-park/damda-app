@@ -1,9 +1,9 @@
 import type { LocalePref, ThemePref } from '@/domain/settings/apis/settings.dto';
 import call from '@/shared/api';
 
-/** Shows the settings window, creating nothing new if it is already open. */
-export async function openSettings() {
-  return call<void>('open_settings');
+/** Shows the settings window on `tab` (the first tab when omitted). */
+export async function openSettings(tab?: 'general' | 'updates') {
+  return call<void>('open_settings', { tab });
 }
 
 /** Tells Rust this window has flushed its pending saves; see `app/quit.rs`. */

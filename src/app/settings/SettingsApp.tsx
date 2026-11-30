@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 
 import AutostartSwitch from '@/app/settings/_components/AutostartSwitch';
 import Tabs, { type SettingsTab } from '@/app/settings/_components/Tabs';
+import ThemePicker from '@/app/settings/_components/ThemePicker';
 import UpdateSection from '@/domain/updater/components/UpdateSection';
 import ErrorAlert from '@/shared/components/error/ErrorAlert';
 import LanguageSwitcher from '@/shared/components/i18n/LanguageSwitcher';
 import SettingRow from '@/shared/components/settings/SettingRow';
 import SettingSection from '@/shared/components/settings/SettingSection';
-import ThemeSwitcher from '@/shared/components/theme/ThemeSwitcher';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
 import { listen } from '@tauri-apps/api/event';
@@ -21,8 +21,11 @@ export default function SettingsApp() {
 
   // useEffect
   useEffect(() => {
-    // The window is hidden, not destroyed, on close; every open starts on the general tab.
-    const unlisten = listen('settings://opened', () => setTab('general'));
+    // The window is hidden, not destroyed, on close; every open starts on the tab it was
+    // asked for, or the general tab.
+    const unlisten = listen<string | null>('settings://opened', (e) =>
+      setTab(e.payload === 'updates' ? 'updates' : 'general'),
+    );
 
     return () => {
       void unlisten.then((fn) => fn());
@@ -31,6 +34,10 @@ export default function SettingsApp() {
 
   return (
     <main className="flex h-full flex-col">
+      {/* macOS overlays the traffic lights on this row (`titleBarStyle: Overlay`). */}
+      <div className="flex h-7 shrink-0 items-center justify-center font-semibold select-none" data-tauri-drag-region>
+        {t.settings.title}
+      </div>
       <Tabs value={tab} onChange={setTab} />
       <div
         className="flex-1 overflow-y-auto px-7 py-4"
@@ -42,7 +49,7 @@ export default function SettingsApp() {
         {tab === 'general' && (
           <SettingSection>
             <SettingRow label={t.settings.theme}>
-              <ThemeSwitcher />
+              <ThemePicker />
             </SettingRow>
             <SettingRow label={t.settings.language}>
               <LanguageSwitcher />

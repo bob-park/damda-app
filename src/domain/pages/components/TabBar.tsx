@@ -15,6 +15,7 @@ export default function TabBar() {
   const activeTabId = useStore((s) => s.activeTabId);
   const openPage = useStore((s) => s.openPage);
   const closeTab = useStore((s) => s.closeTab);
+  const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
   const toggleOutline = useStore((s) => s.toggleOutline);
 
@@ -75,7 +76,15 @@ export default function TabBar() {
   };
 
   return (
-    <div className="border-base-300 bg-base-200 flex h-9 shrink-0 items-end gap-1 border-b px-2">
+    // The window has no title bar, so the bar's empty space drags the window. With the sidebar
+    // collapsed the traffic lights reach past the rail: start the tabs to their right.
+    <div
+      data-tauri-drag-region
+      className={cx('border-base-300 bg-base-200 flex h-9 shrink-0 items-end gap-1 border-b pr-2', {
+        'pl-2': !sidebarCollapsed,
+        'pl-11': sidebarCollapsed,
+      })}
+    >
       <div
         role="tablist"
         aria-label={t.nav.pages}
@@ -140,7 +149,7 @@ export default function TabBar() {
       >
         <Icon name="plus" size={14} />
       </button>
-      <div className="flex-1" />
+      <div className="h-full flex-1" data-tauri-drag-region />
       <button
         type="button"
         aria-label={t.outline.toggle}

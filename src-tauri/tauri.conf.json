@@ -21,7 +21,9 @@
         "minWidth": 800,
         "minHeight": 500,
         "resizable": true,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       },
       {
         "label": "settings",
@@ -31,7 +33,9 @@
         "width": 520,
         "height": 480,
         "resizable": false,
-        "center": true
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {
