@@ -21,7 +21,8 @@ related:
 - What Plan 2 added: workspaces (separate note spaces, switched at the top of the sidebar), trash, image and file attachments, covers and image icons, page links, callout / contents / subpage / bookmark blocks, tags, search (⌘K).
 - What Plan 3 added: databases — a page whose subpages are rows with typed properties (text, date, select, multi-select, checkbox, URL, tags), shown as a table, list or board with filter, sort and grouping, as a full page or inline in another page.
 - What Plan 4 added: iCloud Drive — Settings → iCloud moves the notes into `iCloud Drive/Damda`; changes from another Mac are picked up, conflicting versions and pre-overwrite backups are kept, and saves made while the folder is away are written back later. The sidebar status row is gray (this Mac), green (iCloud) or red (needs attention).
-- Not built yet (later plans): Notion import, new icons.
+- What Plan 5 added: Notion import — Settings → Import takes an integration secret, lists the pages and databases it can reach, and brings the chosen ones over with their subpages, rows, views, images and files; the result lists what was left as it is and what was moved differently.
+- Not built yet (later plans): new icons.
 
 ## What it is not
 

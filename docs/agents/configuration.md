@@ -31,6 +31,9 @@ related:
 
 ## Secrets
 
+- **Notion integration secret**: typed into Settings → Import for one import. It is held in memory only: never written to settings, files or logs. Don't add a "remember" option without the user asking.
+
+
 | Secret | Where | Used by |
 | ------ | ----- | ------- |
 | `APPLE_SIGNING_IDENTITY` (Developer ID) | `~/.config/apple/.env` (shared by all apps) | `scripts/release-macos.sh` (code signing) |
