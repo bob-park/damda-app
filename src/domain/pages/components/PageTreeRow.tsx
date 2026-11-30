@@ -231,6 +231,8 @@ export default function PageTreeRow({
           <button
             type="button"
             role="menuitem"
+            // The first thing to focus when no move is possible (a page on its own).
+            autoFocus={!MOVES.some(([action]) => canMove(action))}
             className="hover:bg-subtle cursor-pointer rounded-lg px-2.5 py-1.5 text-left"
             onClick={() => {
               closeMenu();

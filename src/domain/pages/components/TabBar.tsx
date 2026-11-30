@@ -100,7 +100,7 @@ export default function TabBar() {
       <div
         role="tablist"
         aria-label={t.nav.pages}
-        className="flex min-w-0 [scrollbar-width:none] items-end gap-1 overflow-x-auto"
+        className="flex min-w-0 [scrollbar-width:thin] items-end gap-1 overflow-x-auto"
         onKeyDown={handleKeyDown}
       >
         {tabs.map((id) => {

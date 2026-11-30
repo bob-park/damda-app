@@ -39,6 +39,7 @@ export const createBookmark = createReactBlockSpec(
       const [draft, setDraft] = useState('');
       const [isLoading, setIsLoading] = useState(false);
       const [iconFailed, setIconFailed] = useState(false);
+      const [invalid, setInvalid] = useState(false);
 
       // store
       const showError = useStore((s) => s.showError);
@@ -54,6 +55,8 @@ export const createBookmark = createReactBlockSpec(
 
         // Only web links become bookmarks; anything else is left for the user to fix.
         if (linkTarget(next).kind !== 'external' || next.toLowerCase().startsWith('mailto:')) {
+          setInvalid(true);
+
           return;
         }
 
@@ -75,24 +78,36 @@ export const createBookmark = createReactBlockSpec(
 
       if (!url) {
         return (
-          <input
-            autoFocus
-            aria-label={t.editor.bookmarkUrl}
-            placeholder={t.editor.bookmarkUrl}
-            value={draft}
-            disabled={isLoading}
-            className="border-base-300 bg-base-100 h-9 w-full rounded-xl border px-3"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              // Typing here must not reach the editor's own shortcuts.
-              e.stopPropagation();
+          <span className="flex w-full flex-col gap-1">
+            <input
+              autoFocus
+              aria-label={t.editor.bookmarkUrl}
+              placeholder={t.editor.bookmarkUrl}
+              value={draft}
+              disabled={isLoading}
+              aria-invalid={invalid}
+              aria-describedby={invalid ? `bookmark-error-${block.id}` : undefined}
+              className="border-base-300 bg-base-100 h-9 w-full rounded-xl border px-3"
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setInvalid(false);
+              }}
+              onKeyDown={(e) => {
+                // Typing here must not reach the editor's own shortcuts.
+                e.stopPropagation();
 
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                handleSubmit();
-              }
-            }}
-          />
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+            />
+            {invalid && (
+              <span id={`bookmark-error-${block.id}`} role="alert" className="text-error text-[12px]">
+                {t.editor.bookmarkInvalid}
+              </span>
+            )}
+          </span>
         );
       }
 
@@ -111,7 +126,9 @@ export const createBookmark = createReactBlockSpec(
           }}
         >
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate font-semibold">{title || url}</span>
+            <span className="truncate font-semibold" title={title || url}>
+              {title || url}
+            </span>
             {description && <span className="text-muted line-clamp-2 text-[13px]">{description}</span>}
             <span className="text-muted flex items-center gap-1.5 text-[12px]">
               {icon && !iconFailed ? (

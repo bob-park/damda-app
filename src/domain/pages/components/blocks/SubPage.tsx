@@ -42,7 +42,10 @@ export const createSubPage = createReactBlockSpec(
           <span className="flex w-5 shrink-0 justify-center" aria-hidden="true">
             <PageIcon page={page} size={16} />
           </span>
-          <span className="truncate underline decoration-1 underline-offset-4">
+          <span
+            className="truncate underline decoration-1 underline-offset-4"
+            title={displayTitle(page.title, t.pages.untitled)}
+          >
             {displayTitle(page.title, t.pages.untitled)}
           </span>
         </button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { Tag } from '@/domain/tags/apis/tags.dto';
 import { usePageTagsUpdate, useTagCreate, useTagDelete, useTagUpdate, useTags } from '@/domain/tags/queries/tags';
@@ -21,6 +21,9 @@ interface PageTagsProps {
 
 /** The page's tags under its title, with a picker to add, remove, create and manage them. */
 export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
+  // ref
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
   // state
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -56,10 +59,15 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
     updatePageTags({ pageId, tagIds: tagIds.includes(id) ? tagIds.filter((item) => item !== id) : [...tagIds, id] });
   };
 
-  const close = () => {
+  /** Closes the picker. `refocus` puts focus back on its button (Escape, toggle, after a delete). */
+  const close = (refocus = true) => {
     setOpen(false);
     setFilter('');
     setEditing(undefined);
+
+    if (refocus) {
+      buttonRef.current?.focus();
+    }
   };
 
   const commitRename = () => {
@@ -78,7 +86,8 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
       onBlur={(e) => {
         // The confirm dialog takes focus while it is open; that is not leaving the picker.
         if (open && !deleting && !e.currentTarget.contains(e.relatedTarget)) {
-          close();
+          // Focus went somewhere else on purpose: do not pull it back.
+          close(false);
         }
       }}
       onKeyDown={(e) => {
@@ -92,6 +101,7 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
         <TagChip key={tag.id} tag={tag} label={t.tags.showPages(tag.name)} onClick={() => onPick(tag.id)} />
       ))}
       <button
+        ref={buttonRef}
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -121,7 +131,7 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
               }
             }}
           />
-          <ul className="flex max-h-56 flex-col overflow-y-auto">
+          <ul className="flex max-h-56 flex-col overflow-y-auto overscroll-contain">
             {matches.map((tag) => (
               <li key={tag.id} className="flex flex-col">
                 <div className="hover:bg-subtle flex h-8 items-center gap-1 rounded-lg px-1">
@@ -222,7 +232,8 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
           }
 
           setDeleting(undefined);
-          setEditing(undefined);
+          // The dialog took focus; closing the picker hands it back to the button.
+          close();
         }}
       />
     </div>

@@ -38,6 +38,8 @@ export default function SearchDialog() {
   const tagIds = search?.tagIds ?? [];
   const { tags } = useTags();
   const { hits } = useSearch(query, tagIds);
+  const index = Math.min(active, Math.max(hits.length - 1, 0));
+  const activeId = hits[index]?.page.id;
 
   // useEffect
   useEffect(() => {
@@ -51,6 +53,13 @@ export default function SearchDialog() {
   }, [search]);
 
   useEffect(() => {
+    // Keep the highlighted result in view while the arrow keys move through a long list.
+    if (activeId) {
+      document.getElementById(`search-hit-${activeId}`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeId]);
+
+  useEffect(() => {
     // Wait for a pause in typing before asking.
     const timer = setTimeout(() => setQuery(text), DEBOUNCE_MS);
 
@@ -58,7 +67,6 @@ export default function SearchDialog() {
   }, [text]);
 
   // handle
-  const index = Math.min(active, Math.max(hits.length - 1, 0));
 
   const handleClose = () => {
     setText('');
@@ -109,7 +117,7 @@ export default function SearchDialog() {
             aria-label={t.search.placeholder}
             placeholder={t.search.placeholder}
             value={text}
-            className="border-divider h-12 shrink-0 border-b bg-transparent px-4 text-[15px] outline-none select-text"
+            className="border-divider h-12 shrink-0 border-b bg-transparent px-4 text-[15px] -outline-offset-2 select-text"
             onChange={(e) => {
               setText(e.target.value);
               setActive(0);
@@ -159,10 +167,15 @@ export default function SearchDialog() {
                   <PageIcon page={hit.page} size={15} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{displayTitle(hit.page.title, t.pages.untitled)}</span>
+                  <span className="truncate font-semibold" title={displayTitle(hit.page.title, t.pages.untitled)}>
+                    {displayTitle(hit.page.title, t.pages.untitled)}
+                  </span>
                   {hit.snippet && (
                     // Muted text falls under 4.5:1 on the selected row's tint.
-                    <span className={cx('truncate text-[12px]', i === index ? 'text-base-content' : 'text-muted')}>
+                    <span
+                      title={hit.snippet}
+                      className={cx('truncate text-[12px]', i === index ? 'text-base-content' : 'text-muted')}
+                    >
                       {hit.snippet}
                     </span>
                   )}
@@ -172,7 +185,7 @@ export default function SearchDialog() {
           </ul>
           {hits.length === 0 && (
             <p className="text-muted px-4 pt-1 pb-4">
-              {query.trim() === '' && tagIds.length === 0 ? t.search.hint : t.search.empty}
+              {query.trim() === '' && tagIds.length === 0 ? t.search.hint : t.search.empty(query.trim())}
             </p>
           )}
         </div>

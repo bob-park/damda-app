@@ -7,6 +7,7 @@ import {
   useWorkspaceRename,
   useWorkspaces,
 } from '@/domain/workspaces/queries/workspaces';
+import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import { stepMenuFocus } from '@/shared/components/menu/menuKeys';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -29,6 +30,7 @@ export default function WorkspaceSwitcher() {
   // state
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<{ mode: 'new' | 'rename'; name: string }>();
+  const [deleting, setDeleting] = useState(false);
 
   // store
   const workspaceId = useStore((s) => s.workspaceId);
@@ -150,7 +152,9 @@ export default function WorkspaceSwitcher() {
                 close();
               }}
             >
-              <span className="min-w-0 flex-1 truncate">{ws.name}</span>
+              <span className="min-w-0 flex-1 truncate" title={ws.name}>
+                {ws.name}
+              </span>
               {i < 9 && <kbd className="text-muted text-[11px] font-normal">⌘{i + 1}</kbd>}
             </button>
           ))}
@@ -196,22 +200,37 @@ export default function WorkspaceSwitcher() {
                 type="button"
                 role="menuitem"
                 disabled={!canDelete || !current}
-                className={ITEM}
+                className={cx(ITEM, 'text-error')}
                 onClick={() => {
-                  if (current) {
-                    deleteWorkspace(current.id);
-                  }
-
-                  close();
+                  setOpen(false);
+                  setDeleting(true);
                 }}
               >
                 {t.workspaces.delete}
               </button>
-              {!canDelete && <p className="text-muted px-2.5 pt-0.5 pb-1 text-[11px]">{t.workspaces.deleteHint}</p>}
+              {!canDelete && <p className="text-muted px-2.5 pt-0.5 pb-1 text-[12px]">{t.workspaces.deleteHint}</p>}
             </>
           )}
         </div>
       )}
+      <ConfirmDialog
+        open={deleting}
+        title={t.workspaces.confirmTitle(current?.name ?? '')}
+        body={t.workspaces.confirmBody}
+        confirmLabel={t.workspaces.delete}
+        onCancel={() => {
+          setDeleting(false);
+          buttonRef.current?.focus();
+        }}
+        onConfirm={() => {
+          if (current) {
+            deleteWorkspace(current.id);
+          }
+
+          setDeleting(false);
+          buttonRef.current?.focus();
+        }}
+      />
     </div>
   );
 }

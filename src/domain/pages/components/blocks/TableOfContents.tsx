@@ -37,6 +37,7 @@ export const createTableOfContents = createReactBlockSpec(
               <button
                 key={item.id}
                 type="button"
+                title={item.text}
                 style={{ paddingLeft: (item.level - 1) * 16 }}
                 className="text-muted hover:text-primary cursor-pointer truncate py-0.5 text-left underline-offset-2 hover:underline"
                 onClick={() => handleSelect(item.id)}

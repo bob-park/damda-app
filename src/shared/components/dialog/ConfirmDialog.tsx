@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
@@ -22,6 +22,8 @@ export default function ConfirmDialog({ open, title, body, confirmLabel, onConfi
 
   // hooks
   const { t } = useI18n();
+  // Several of these dialogs are mounted at once; each names itself by its own title.
+  const titleId = useId();
 
   // useEffect
   useEffect(() => {
@@ -37,14 +39,14 @@ export default function ConfirmDialog({ open, title, body, confirmLabel, onConfi
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="confirm-title"
+      aria-labelledby={titleId}
       className="border-base-300 bg-card text-base-content m-auto w-[340px] rounded-xl border p-5 shadow-lg backdrop:bg-black/30"
       onCancel={(e) => {
         e.preventDefault();
         onCancel();
       }}
     >
-      <h2 id="confirm-title" className="font-semibold">
+      <h2 id={titleId} className="font-semibold">
         {title}
       </h2>
       {body && <p className="text-muted mt-1.5">{body}</p>}
@@ -59,7 +61,7 @@ export default function ConfirmDialog({ open, title, body, confirmLabel, onConfi
         </button>
         <button
           type="button"
-          className="bg-error/12 text-error cursor-pointer rounded-xl px-3.5 py-2 font-semibold"
+          className="bg-error text-error-content cursor-pointer rounded-xl px-3.5 py-2 font-semibold"
           onClick={onConfirm}
         >
           {confirmLabel}

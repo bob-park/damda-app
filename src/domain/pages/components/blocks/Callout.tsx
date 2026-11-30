@@ -39,7 +39,7 @@ export const createCallout = createReactBlockSpec(
             contentEditable={false}
             aria-label={t.editor.calloutIcon}
             title={t.editor.calloutIcon}
-            className="cursor-pointer select-none"
+            className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md select-none"
             onClick={handleClick}
           >
             {block.props.emoji}
