@@ -11,17 +11,32 @@ import {
   type PropertyType,
   type RowLike,
   addProperty,
+  addView,
   applyView,
   readDatabase,
   removeProperty,
+  removeView,
   updateProperty,
   updateView,
 } from '@/utils/database';
 
+import BoardView from './BoardView';
+import ListView from './ListView';
 import TableView from './TableView';
+import ViewTabs from './ViewTabs';
 import ViewToolbar from './ViewToolbar';
 
 const newId = () => crypto.randomUUID();
+/** Which view of a database was last shown; per Mac, not part of the notes. */
+const VIEW_KEY = 'damda.view.';
+
+function recall(pageId: string): string | undefined {
+  try {
+    return localStorage.getItem(`${VIEW_KEY}${pageId}`) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -34,7 +49,7 @@ interface DatabaseViewProps {
 /** A database: its views over its rows (the page's children), full page or inline. */
 export default function DatabaseView({ pageId, embedded = false }: DatabaseViewProps) {
   // state
-  const [viewId, setViewId] = useState<string>();
+  const [viewId, setViewId] = useState<string | undefined>(() => recall(pageId));
 
   // store
   const closeTab = useStore((s) => s.closeTab);
@@ -76,6 +91,19 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
   }, [allRows, db, view, tags, locale]);
 
   // handle
+  /** Shows a view and remembers it for this database on this Mac. */
+  const selectView = (id: string | undefined) => {
+    setViewId(id);
+
+    try {
+      if (id) {
+        localStorage.setItem(`${VIEW_KEY}${pageId}`, id);
+      }
+    } catch {
+      // Storage can be full or blocked; the first view shows next time.
+    }
+  };
+
   /** Saves a new definition, keeping whatever else the stored one holds. */
   const save = (next: DatabaseDef) =>
     updateDatabase({ id: pageId, database: { ...(isRecord(page?.database) ? page.database : {}), ...next } });
@@ -99,29 +127,19 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
         }
       >
         <div className="flex shrink-0 items-center gap-2">
-          <div
-            role="tablist"
-            aria-label={t.database.viewsLabel}
-            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
-          >
-            {db.views.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={item.id === view.id}
-                title={item.name}
-                className={
-                  item.id === view.id
-                    ? 'bg-accent-subtle text-primary h-7 max-w-40 shrink-0 cursor-pointer truncate rounded-lg px-2.5 font-semibold'
-                    : 'text-muted hover:bg-subtle h-7 max-w-40 shrink-0 cursor-pointer truncate rounded-lg px-2.5'
-                }
-                onClick={() => setViewId(item.id)}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
+          <ViewTabs
+            views={db.views}
+            activeId={view.id}
+            onSelect={selectView}
+            onAdd={(type) => {
+              const next = addView(db, type, t.database.views[type], newId);
+
+              save(next);
+              selectView(next.views.at(-1)?.id);
+            }}
+            onRename={(id, name) => save(updateView(db, id, { name }))}
+            onDelete={(id) => save(removeView(db, id))}
+          />
           <ViewToolbar
             db={db}
             view={view}
@@ -130,14 +148,21 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
             onNewRow={() => createPage(pageId)}
           />
         </div>
-        <TableView
-          rows={rows}
-          properties={db.properties}
-          view={view}
-          onViewChange={(change) => save(updateView(db, view.id, change))}
-          onPropertyChange={(id, change) => save(updateProperty(db, id, change))}
-          onPropertyDelete={(id) => save(removeProperty(db, id))}
-        />
+        {view.type === 'list' ? (
+          <ListView rows={rows} db={db} view={view} tags={tags} />
+        ) : view.type === 'board' ? (
+          <BoardView rows={rows} db={db} view={view} tags={tags} />
+        ) : (
+          // A table, and any view type this version does not know.
+          <TableView
+            rows={rows}
+            properties={db.properties}
+            view={view}
+            onViewChange={(change) => save(updateView(db, view.id, change))}
+            onPropertyChange={(id, change) => save(updateProperty(db, id, change))}
+            onPropertyDelete={(id) => save(removeProperty(db, id))}
+          />
+        )}
       </div>
     </div>
   );
