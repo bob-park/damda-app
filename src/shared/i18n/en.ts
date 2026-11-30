@@ -60,6 +60,13 @@ export const en = {
     outdent: 'Outdent',
   },
   editor: {
+    blocksGroup: 'Damda',
+    callout: 'Callout',
+    calloutIcon: 'Change the callout icon',
+    toc: 'Table of contents',
+    subPage: 'Page',
+    bookmark: 'Bookmark',
+    bookmarkUrl: 'Paste a web address and press Enter',
     copy: 'Copy',
     copied: 'Copied',
   },

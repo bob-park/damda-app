@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { attachmentUrl, openAttachment, saveAttachment } from '@/domain/pages/apis/pages';
 import type { Page } from '@/domain/pages/apis/pages.dto';
 import { usePage, usePageContentSave, usePages } from '@/domain/pages/queries/pages';
@@ -27,6 +29,7 @@ import {
 
 import OutlinePanel from './OutlinePanel';
 import PageTitle from './PageTitle';
+import { damdaSlashItems } from './blocks/slashItems';
 import { codeBlock, schema } from './editorSchema';
 
 const SAVE_DELAY_MS = 1000;
@@ -107,11 +110,13 @@ function LoadedEditor({ page }: { page: Page }) {
 
   // store
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
+  const workspaceId = useStore((s) => s.workspaceId) ?? '';
   const openPage = useStore((s) => s.openPage);
   const showError = useStore((s) => s.showError);
 
   // hooks
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
+  const queryClient = useQueryClient();
   const theme = useResolvedTheme();
 
   // The dictionary is fixed when the tab opens: rebuilding the editor on a language change
@@ -211,10 +216,21 @@ function LoadedEditor({ page }: { page: Page }) {
   const getSlashMenuItems = useMemo(
     () => async (query: string) =>
       filterSuggestionItems(
-        combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor)),
+        combineByGroup(
+          getDefaultReactSlashMenuItems(editor),
+          getMultiColumnSlashMenuItems(editor),
+          damdaSlashItems({
+            editor,
+            t,
+            page: { id: page.id, workspaceId },
+            onPageCreated: () => {
+              void queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
+            },
+          }),
+        ),
         query,
       ),
-    [editor],
+    [editor, t, page.id, workspaceId, queryClient],
   );
 
   return (

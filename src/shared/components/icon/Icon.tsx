@@ -37,6 +37,13 @@ const PATHS = {
   ),
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,
   restore: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5" />,
+  link: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
+  callout: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M8 10v4M12 10h5M12 14h3" />
+    </>
+  ),
   outline: <path d="M4 6h16M8 12h12M12 18h8" />,
 } satisfies Record<string, ReactNode>;
 

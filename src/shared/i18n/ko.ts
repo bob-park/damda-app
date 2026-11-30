@@ -61,6 +61,13 @@ export const ko: Dict = {
     outdent: '내어쓰기',
   },
   editor: {
+    blocksGroup: 'Damda',
+    callout: '콜아웃',
+    calloutIcon: '콜아웃 아이콘 바꾸기',
+    toc: '목차',
+    subPage: '페이지',
+    bookmark: '북마크',
+    bookmarkUrl: '웹 주소를 붙여넣고 Enter를 누르세요',
     copy: '복사',
     copied: '복사됨',
   },
