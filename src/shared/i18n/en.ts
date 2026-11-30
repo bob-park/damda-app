@@ -76,6 +76,10 @@ export const en = {
     outdent: 'Outdent',
   },
   editor: {
+    codeLanguage: 'Code language',
+    searchLanguage: 'Search languages',
+    currentLanguage: 'Current',
+    noLanguage: 'No language matches.',
     blocksGroup: 'Damda',
     callout: 'Callout',
     calloutIcon: 'Change the callout icon',

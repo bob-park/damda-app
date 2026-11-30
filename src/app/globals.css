@@ -286,6 +286,9 @@
   background-color: rgb(255 255 255 / 10%);
   opacity: 1;
   transition: background-color 120ms var(--ease-out-quint);
+  /* WebKit does not open a select that cannot be "selected"; BlockNote sets this to none. */
+  -webkit-user-select: auto;
+  user-select: auto;
 }
 
 .damda-editor .bn-block-content[data-content-type='codeBlock'] > div > select:hover {

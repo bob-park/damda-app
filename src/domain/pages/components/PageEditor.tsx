@@ -30,6 +30,7 @@ import {
 } from '@blocknote/xl-multi-column';
 import { listen } from '@tauri-apps/api/event';
 
+import CodeLanguageMenu from './CodeLanguageMenu';
 import OutlinePanel from './OutlinePanel';
 import PageTitle from './PageTitle';
 import { damdaSlashItems } from './blocks/slashItems';
@@ -353,6 +354,13 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
           </BlockNoteView>
         </div>
         <CodeCopyButton scroller={scrollerRef} />
+        <CodeLanguageMenu
+          scroller={scrollerRef}
+          languages={codeBlock.supportedLanguages}
+          onChoose={(blockId, language) => {
+            editor.updateBlock(blockId, { props: { language } });
+          }}
+        />
         {offer && (
           <div className="pointer-events-none sticky bottom-4 flex justify-center">
             <button

@@ -77,6 +77,10 @@ export const ko: Dict = {
     outdent: '내어쓰기',
   },
   editor: {
+    codeLanguage: '코드 언어',
+    searchLanguage: '언어 검색',
+    currentLanguage: '현재',
+    noLanguage: '일치하는 언어가 없어요.',
     blocksGroup: 'Damda',
     callout: '콜아웃',
     calloutIcon: '콜아웃 아이콘 바꾸기',
