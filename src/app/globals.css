@@ -126,3 +126,34 @@
     outline-offset: 2px;
   }
 }
+
+/*
+ * BlockNote takes its colors from the app tokens above, so it follows the theme without
+ * holding any color of its own. Both schemes are listed because BlockNote sets its own
+ * defaults per scheme; the token values behind them already differ.
+ */
+.bn-root.damda-editor[data-color-scheme='light'],
+.bn-root.damda-editor[data-color-scheme='dark'] {
+  --bn-colors-editor-text: var(--color-base-content);
+  --bn-colors-editor-background: var(--color-base-100);
+  --bn-colors-menu-text: var(--color-base-content);
+  --bn-colors-menu-background: var(--color-card);
+  --bn-colors-tooltip-text: var(--color-base-100);
+  --bn-colors-tooltip-background: var(--color-base-content);
+  --bn-colors-hovered-text: var(--color-base-content);
+  --bn-colors-hovered-background: var(--color-base-200);
+  --bn-colors-selected-text: var(--color-primary-content);
+  --bn-colors-selected-background: var(--color-primary);
+  --bn-colors-disabled-text: var(--color-muted);
+  --bn-colors-disabled-background: var(--color-base-200);
+  --bn-colors-shadow: var(--color-divider);
+  --bn-colors-border: var(--color-base-300);
+  --bn-colors-side-menu: var(--color-muted);
+  --bn-font-family: var(--font-sans);
+  --bn-border-radius: 12px;
+}
+
+/* Reading text is larger than the 13px chrome. */
+.damda-editor .bn-editor {
+  font-size: 15px;
+}

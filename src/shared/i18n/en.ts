@@ -29,6 +29,8 @@ export const en = {
   },
   pages: {
     untitled: 'Untitled',
+    title: 'Page title',
+    icon: 'Page icon',
     newPage: 'New page',
     newSubpage: 'Add a subpage',
     empty: 'No pages yet.',
@@ -39,6 +41,10 @@ export const en = {
     moveDown: 'Move down',
     indent: 'Indent',
     outdent: 'Outdent',
+  },
+  editor: {
+    copy: 'Copy',
+    copied: 'Copied',
   },
   sync: {
     localOnly: 'Saved on this Mac only',

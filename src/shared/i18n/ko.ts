@@ -30,6 +30,8 @@ export const ko: Dict = {
   },
   pages: {
     untitled: '제목 없음',
+    title: '페이지 제목',
+    icon: '페이지 아이콘',
     newPage: '새 페이지',
     newSubpage: '하위 페이지 추가',
     empty: '아직 페이지가 없어요.',
@@ -40,6 +42,10 @@ export const ko: Dict = {
     moveDown: '아래로 이동',
     indent: '들여쓰기',
     outdent: '내어쓰기',
+  },
+  editor: {
+    copy: '복사',
+    copied: '복사됨',
   },
   sync: {
     localOnly: '로컬에만 저장 중',

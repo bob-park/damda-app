@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import PageEditor from '@/domain/pages/components/PageEditor';
 import TabBar from '@/domain/pages/components/TabBar';
 import { usePages } from '@/domain/pages/queries/pages';
 import ErrorAlert from '@/shared/components/error/ErrorAlert';
@@ -51,7 +52,11 @@ export default function App() {
           <ErrorAlert />
         </div>
         <div id="page-panel" role="tabpanel" className="flex min-h-0 flex-1">
-          {!activeTabId && <p className="text-muted m-auto max-w-xs text-center">{t.pages.nothingOpen}</p>}
+          {activeTabId ? (
+            <PageEditor key={activeTabId} pageId={activeTabId} />
+          ) : (
+            <p className="text-muted m-auto max-w-xs text-center">{t.pages.nothingOpen}</p>
+          )}
         </div>
       </main>
     </div>

@@ -73,15 +73,14 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_app, _event| {
+        .run(|app, event| match event {
+            tauri::RunEvent::ExitRequested { api, .. } => app::quit::on_exit_requested(app, &api),
             // Dock icon click with no visible window.
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen {
+            tauri::RunEvent::Reopen {
                 has_visible_windows: false,
                 ..
-            } = _event
-            {
-                app::window::show_main(_app);
-            }
+            } => app::window::show_main(app),
+            _ => {}
         });
 }
