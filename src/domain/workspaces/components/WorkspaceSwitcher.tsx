@@ -10,6 +10,7 @@ import {
 import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import { stepMenuFocus } from '@/shared/components/menu/menuKeys';
+import useDismiss from '@/shared/hooks/useDismiss';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 
@@ -25,6 +26,7 @@ const ITEM =
  */
 export default function WorkspaceSwitcher() {
   // ref
+  const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   // state
@@ -55,6 +57,11 @@ export default function WorkspaceSwitcher() {
         setWorkspace(next.id);
       }
     },
+  });
+
+  useDismiss([rootRef], open, () => {
+    setOpen(false);
+    setDraft(undefined);
   });
 
   // useEffect
@@ -111,16 +118,7 @@ export default function WorkspaceSwitcher() {
   };
 
   return (
-    <div
-      className="relative flex h-9 shrink-0 items-center pr-2 pl-9"
-      data-tauri-drag-region
-      onBlur={(e) => {
-        if (open && !e.currentTarget.contains(e.relatedTarget)) {
-          setOpen(false);
-          setDraft(undefined);
-        }
-      }}
-    >
+    <div ref={rootRef} className="relative flex h-9 shrink-0 items-center pr-2 pl-9" data-tauri-drag-region>
       <button
         ref={buttonRef}
         type="button"

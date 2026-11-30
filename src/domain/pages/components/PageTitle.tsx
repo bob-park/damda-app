@@ -146,7 +146,14 @@ export default function PageTitle({ page, onEnter, onPickTag }: PageTitleProps) 
               }}
             />
             <span data-icon-actions>
-              <button type="button" className={LINK} onClick={() => pickImage('icon')}>
+              {/* Keeps the emoji field focused: its blur would commit and remove this button
+                  before the click landed (WKWebView does not focus a button on click). */}
+              <button
+                type="button"
+                className={LINK}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pickImage('icon')}
+              >
                 {t.pages.uploadIcon}
               </button>
             </span>

@@ -4,6 +4,7 @@ import type { Tag } from '@/domain/tags/apis/tags.dto';
 import { usePageTagsUpdate, useTagCreate, useTagDelete, useTagUpdate, useTags } from '@/domain/tags/queries/tags';
 import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
+import useDismiss from '@/shared/hooks/useDismiss';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { TAG_COLORS, tagStyle } from '@/utils/tagColors';
 
@@ -22,6 +23,7 @@ interface PageTagsProps {
 /** The page's tags under its title, with a picker to add, remove, create and manage them. */
 export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
   // ref
+  const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   // state
@@ -70,6 +72,10 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
     }
   };
 
+  // The confirm dialog is rendered inside the root, so using it is not leaving the picker.
+  // Focus went somewhere else on purpose: it is not pulled back.
+  useDismiss([rootRef], open, () => close(false));
+
   const commitRename = () => {
     const name = editing?.name.trim();
 
@@ -82,14 +88,8 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
 
   return (
     <div
+      ref={rootRef}
       className="relative flex flex-wrap items-center gap-1"
-      onBlur={(e) => {
-        // The confirm dialog takes focus while it is open; that is not leaving the picker.
-        if (open && !deleting && !e.currentTarget.contains(e.relatedTarget)) {
-          // Focus went somewhere else on purpose: do not pull it back.
-          close(false);
-        }
-      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
           e.stopPropagation();

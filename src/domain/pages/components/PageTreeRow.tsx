@@ -2,6 +2,7 @@ import { type DragEvent, type KeyboardEvent, type MouseEvent, useRef, useState }
 
 import Icon from '@/shared/components/icon/Icon';
 import { stepMenuFocus } from '@/shared/components/menu/menuKeys';
+import useDismiss from '@/shared/hooks/useDismiss';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import type { DropZone, MoveAction, TreeNode } from '@/utils/pageTree';
 import { displayTitle } from '@/utils/pageTree';
@@ -64,12 +65,16 @@ export default function PageTreeRow({
 }: PageTreeRowProps) {
   // ref
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   // state
   const [menuOpen, setMenuOpen] = useState(false);
 
   // hooks
   const { t } = useI18n();
+
+  // Its own button is "inside": pressing it toggles the menu rather than dismissing it first.
+  useDismiss([menuRef, menuButtonRef], menuOpen, () => setMenuOpen(false));
 
   // handle
   const { page, children, depth } = node;
@@ -200,16 +205,12 @@ export default function PageTreeRow({
       </span>
       {menuOpen && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={t.pages.rowMenu}
           className="border-base-300 bg-card text-base-content absolute top-7 right-1 z-10 flex min-w-32 flex-col rounded-xl border p-1 font-normal shadow-lg"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={handleMenuKeyDown}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) {
-              setMenuOpen(false);
-            }
-          }}
         >
           {MOVES.map(([action, label], i) => (
             <button
