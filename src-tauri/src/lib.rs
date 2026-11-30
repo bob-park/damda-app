@@ -3,7 +3,7 @@ mod domain;
 mod shared;
 
 use app::state::AppState;
-use domain::{pages, settings};
+use domain::{pages, settings, workspaces};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -31,8 +31,10 @@ pub fn run() {
             let conn = shared::db::open(&data_dir.join("app.db"))?;
             // The page files are the truth; bring the index in line with them on every start.
             let notes_dir = data_dir.join("notes");
-            pages::store::init(&notes_dir)?;
-            pages::reindex(&conn, &notes_dir)?;
+            let default_workspace =
+                app::i18n::labels(app::i18n::resolve(settings::locale(&conn)?)).default_workspace;
+            workspaces::store::init(&notes_dir, default_workspace)?;
+            workspaces::reindex_all(&conn, &notes_dir)?;
             app.manage(AppState {
                 db: Mutex::new(conn),
                 notes_dir,
@@ -64,6 +66,10 @@ pub fn run() {
             settings::commands::set_locale,
             settings::commands::get_auto_update,
             settings::commands::set_auto_update,
+            workspaces::commands::list_workspaces,
+            workspaces::commands::create_workspace,
+            workspaces::commands::rename_workspace,
+            workspaces::commands::delete_workspace,
             pages::commands::list_pages,
             pages::commands::get_page,
             pages::commands::create_page,

@@ -1,7 +1,8 @@
 //! Pages: one JSON file per page (the source of truth) plus a rebuildable SQLite index.
 //!
 //! Every mutation writes the file first and the index second, so a crash in between
-//! leaves the truth intact and `reindex` repairs the rest.
+//! leaves the truth intact and `reindex` repairs the rest. Callers address a page by id;
+//! which workspace folder holds it comes from the index.
 
 pub mod commands;
 pub mod model;
@@ -10,10 +11,11 @@ pub mod store;
 
 pub use model::{Page, PageKind, PageMeta};
 
+use crate::domain::workspaces;
 use crate::shared::error::{AppError, AppResult};
 use rusqlite::Connection;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_TITLE_CHARS: usize = 500;
@@ -26,56 +28,85 @@ fn now() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+/// The indexed page, or `NotFound`.
+fn meta_of(conn: &Connection, id: &str) -> AppResult<PageMeta> {
+    repository::get_meta(conn, id)?.ok_or_else(|| AppError::NotFound(format!("page {id}")))
+}
+
+/// The workspace id and folder that hold page `id`.
+fn locate(conn: &Connection, notes: &Path, id: &str) -> AppResult<(String, PathBuf)> {
+    let ws_id = meta_of(conn, id)?.workspace_id;
+    let dir = workspaces::store::dir_of(notes, &ws_id)?;
+    Ok((ws_id, dir))
+}
+
 /// Reads the page file, applies `change`, stamps `updated_at`, writes the file, then the index.
 fn mutate(
     conn: &Connection,
-    root: &Path,
+    notes: &Path,
     id: &str,
     change: impl FnOnce(&mut Page),
 ) -> AppResult<PageMeta> {
-    let mut page = store::read(root, id)?;
+    let (ws_id, root) = locate(conn, notes, id)?;
+    let mut page = store::read(&root, id)?;
     change(&mut page);
     page.updated_at = now();
-    store::write(root, &page)?;
-    let meta = page.meta();
+    store::write(&root, &page)?;
+    let meta = page.meta(&ws_id);
     repository::upsert(conn, &meta)?;
     Ok(meta)
 }
 
-/// Makes the index equal to the page files. Returns the number of pages.
-pub fn reindex(conn: &Connection, root: &Path) -> AppResult<usize> {
-    let pages = store::read_all(root)?;
+/// Makes the index of one workspace equal to its page files. Returns the number of pages.
+pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize> {
+    let root = workspaces::store::dir_of(notes, ws_id)?;
+    store::init(&root)?;
+    let pages = store::read_all(&root)?;
     let tx = conn.unchecked_transaction()?;
     for page in &pages {
-        repository::upsert(&tx, &page.meta())?;
+        repository::upsert(&tx, &page.meta(ws_id))?;
     }
     let keep: HashSet<&str> = pages.iter().map(|p| p.id.as_str()).collect();
-    repository::delete_missing(&tx, &keep)?;
+    repository::delete_missing(&tx, ws_id, &keep)?;
     tx.commit()?;
     Ok(pages.len())
 }
 
-pub fn list(conn: &Connection) -> AppResult<Vec<PageMeta>> {
-    repository::list(conn)
+pub fn list(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
+    repository::list(conn, ws_id)
 }
 
-pub fn get(root: &Path, id: &str) -> AppResult<Page> {
-    store::read(root, id)
+pub fn get(conn: &Connection, notes: &Path, id: &str) -> AppResult<Page> {
+    let (_, root) = locate(conn, notes, id)?;
+    store::read(&root, id)
 }
 
-fn require_parent(conn: &Connection, parent_id: Option<&str>) -> AppResult<()> {
-    match parent_id {
-        Some(pid) if repository::get_meta(conn, pid)?.is_none() => {
-            Err(AppError::NotFound(format!("page {pid}")))
-        }
-        _ => Ok(()),
+/// `parent_id`, when given, must be an indexed page of `ws_id`.
+fn require_parent(conn: &Connection, ws_id: &str, parent_id: Option<&str>) -> AppResult<()> {
+    let Some(pid) = parent_id else {
+        return Ok(());
+    };
+    if meta_of(conn, pid)?.workspace_id != ws_id {
+        return Err(AppError::InvalidInput(
+            "the parent page is in another workspace".into(),
+        ));
     }
+    Ok(())
 }
 
-/// A new empty page, placed after its last sibling.
-pub fn create(conn: &Connection, root: &Path, parent_id: Option<&str>) -> AppResult<Page> {
-    require_parent(conn, parent_id)?;
-    let last = repository::siblings(conn, parent_id)?
+/// A new empty page in `ws_id`, placed after its last sibling.
+pub fn create(
+    conn: &Connection,
+    notes: &Path,
+    ws_id: &str,
+    parent_id: Option<&str>,
+) -> AppResult<Page> {
+    if workspaces::repository::get(conn, ws_id)?.is_none() {
+        return Err(AppError::NotFound(format!("workspace {ws_id}")));
+    }
+    require_parent(conn, ws_id, parent_id)?;
+    let root = workspaces::store::dir_of(notes, ws_id)?;
+    let last = repository::siblings(conn, ws_id, parent_id)?
         .last()
         .map(|s| s.position);
     let at = now();
@@ -89,52 +120,55 @@ pub fn create(conn: &Connection, root: &Path, parent_id: Option<&str>) -> AppRes
         created_at: at,
         updated_at: at,
         trashed_at: None,
+        cover: None,
         content: serde_json::Value::Array(Vec::new()),
         extra: serde_json::Map::new(),
     };
-    store::write(root, &page)?;
-    repository::upsert(conn, &page.meta())?;
+    store::write(&root, &page)?;
+    repository::upsert(conn, &page.meta(ws_id))?;
     Ok(page)
 }
 
 /// An empty title is allowed; the UI shows "Untitled".
-pub fn rename(conn: &Connection, root: &Path, id: &str, title: &str) -> AppResult<PageMeta> {
+pub fn rename(conn: &Connection, notes: &Path, id: &str, title: &str) -> AppResult<PageMeta> {
     let title: String = title.trim().chars().take(MAX_TITLE_CHARS).collect();
-    mutate(conn, root, id, |p| p.title = title)
+    mutate(conn, notes, id, |p| p.title = title)
 }
 
 pub fn set_icon(
     conn: &Connection,
-    root: &Path,
+    notes: &Path,
     id: &str,
     icon: Option<&str>,
 ) -> AppResult<PageMeta> {
-    mutate(conn, root, id, |p| p.icon = icon.map(str::to_string))
+    mutate(conn, notes, id, |p| p.icon = icon.map(str::to_string))
 }
 
 pub fn save_content(
     conn: &Connection,
-    root: &Path,
+    notes: &Path,
     id: &str,
     content: serde_json::Value,
 ) -> AppResult<PageMeta> {
     if !content.is_array() {
         return Err(AppError::InvalidInput("content must be an array".into()));
     }
-    mutate(conn, root, id, |p| p.content = content)
+    mutate(conn, notes, id, |p| p.content = content)
 }
 
 /// Moves `id` under `parent_id` (None = top level), placed just before `before_id` (None = last).
+/// A page stays in its workspace.
 pub fn move_to(
     conn: &Connection,
-    root: &Path,
+    notes: &Path,
     id: &str,
     parent_id: Option<&str>,
     before_id: Option<&str>,
 ) -> AppResult<PageMeta> {
     // Every check runs before anything is written.
-    store::read(root, id)?;
-    require_parent(conn, parent_id)?;
+    let (ws_id, root) = locate(conn, notes, id)?;
+    store::read(&root, id)?;
+    require_parent(conn, &ws_id, parent_id)?;
     if let Some(pid) = parent_id
         && (pid == id || repository::ancestors(conn, pid)?.iter().any(|a| a == id))
     {
@@ -142,7 +176,7 @@ pub fn move_to(
             "a page cannot be moved into itself or its own subpage".into(),
         ));
     }
-    let mut siblings = repository::siblings(conn, parent_id)?;
+    let mut siblings = repository::siblings(conn, &ws_id, parent_id)?;
     siblings.retain(|s| s.id != id);
 
     let position = match before_id {
@@ -168,17 +202,17 @@ pub fn move_to(
                 // first, so the order is right after each write, even if a later one fails.
                 let base = siblings.last().map_or(0.0, |s| s.position).ceil();
                 for (n, sibling) in siblings.iter().enumerate().rev() {
-                    let mut page = store::read(root, &sibling.id)?;
+                    let mut page = store::read(&root, &sibling.id)?;
                     page.position = base + if n < i { n + 1 } else { n + 2 } as f64;
-                    store::write(root, &page)?;
-                    repository::upsert(conn, &page.meta())?;
+                    store::write(&root, &page)?;
+                    repository::upsert(conn, &page.meta(&ws_id))?;
                 }
                 base + (i + 1) as f64
             }
         }
     };
 
-    mutate(conn, root, id, |p| {
+    mutate(conn, notes, id, |p| {
         p.parent_id = parent_id.map(str::to_string);
         p.position = position;
     })
@@ -194,19 +228,41 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
+    use crate::domain::workspaces;
+
+    /// A notes folder with one workspace, indexed.
     fn setup() -> (Connection, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
-        store::init(dir.path()).unwrap();
-        (db::open_in_memory().unwrap(), dir)
+        let conn = db::open_in_memory().unwrap();
+        workspaces::store::init(dir.path(), "Personal").unwrap();
+        workspaces::reindex_all(&conn, dir.path()).unwrap();
+        (conn, dir)
     }
 
-    fn file(root: &Path, id: &str) -> std::path::PathBuf {
-        root.join("pages").join(format!("{id}.json"))
+    /// Id of the first workspace.
+    fn ws(notes: &Path) -> String {
+        workspaces::store::read_all(notes).unwrap()[0].id.clone()
+    }
+
+    /// Folder of the first workspace.
+    fn ws_dir(notes: &Path) -> std::path::PathBuf {
+        workspaces::store::dir_of(notes, &ws(notes)).unwrap()
+    }
+
+    fn file(notes: &Path, id: &str) -> std::path::PathBuf {
+        ws_dir(notes).join("pages").join(format!("{id}.json"))
     }
 
     /// Ids of the non-trashed children of `parent`, in list order.
     fn children(conn: &Connection, parent: Option<&str>) -> Vec<String> {
-        list(conn)
+        let ws: String = conn
+            .query_row(
+                "SELECT id FROM workspaces ORDER BY position LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        list(conn, &ws)
             .unwrap()
             .into_iter()
             .filter(|p| p.parent_id.as_deref() == parent)
@@ -217,9 +273,9 @@ mod tests {
     #[test]
     fn create_appends_after_existing_siblings() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
-        let b = create(&conn, dir.path(), None).unwrap();
-        let child = create(&conn, dir.path(), Some(&a.id)).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let child = create(&conn, dir.path(), &ws(dir.path()), Some(&a.id)).unwrap();
 
         assert!(model::is_valid_id(&a.id));
         assert_eq!((a.title.as_str(), &a.kind), ("", &PageKind::Page));
@@ -227,7 +283,7 @@ mod tests {
         assert!(b.position > a.position);
         assert_eq!(children(&conn, None), vec![a.id.clone(), b.id]);
         assert_eq!(children(&conn, Some(&a.id)), vec![child.id.clone()]);
-        assert_eq!(get(dir.path(), &child.id).unwrap(), child);
+        assert_eq!(get(&conn, dir.path(), &child.id).unwrap(), child);
     }
 
     #[test]
@@ -235,22 +291,27 @@ mod tests {
         let (conn, dir) = setup();
         let missing = "0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
         assert!(matches!(
-            create(&conn, dir.path(), Some(missing)),
+            create(&conn, dir.path(), &ws(dir.path()), Some(missing)),
             Err(AppError::NotFound(_))
         ));
-        assert_eq!(fs::read_dir(dir.path().join("pages")).unwrap().count(), 0);
+        assert_eq!(
+            fs::read_dir(ws_dir(dir.path()).join("pages"))
+                .unwrap()
+                .count(),
+            0
+        );
     }
 
     #[test]
     fn rename_trims_and_updates_file_and_index() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
 
         let meta = rename(&conn, dir.path(), &a.id, "  Tips  ").unwrap();
         assert_eq!(meta.title, "Tips");
         assert!(meta.updated_at >= a.updated_at);
-        assert_eq!(get(dir.path(), &a.id).unwrap().title, "Tips");
-        assert_eq!(list(&conn).unwrap()[0].title, "Tips");
+        assert_eq!(get(&conn, dir.path(), &a.id).unwrap().title, "Tips");
+        assert_eq!(list(&conn, &ws(dir.path())).unwrap()[0].title, "Tips");
 
         let long = "가".repeat(600);
         let meta = rename(&conn, dir.path(), &a.id, &long).unwrap();
@@ -260,24 +321,27 @@ mod tests {
     #[test]
     fn set_icon_sets_and_clears() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
         let meta = set_icon(&conn, dir.path(), &a.id, Some("🍚")).unwrap();
         assert_eq!(meta.icon.as_deref(), Some("🍚"));
-        assert_eq!(list(&conn).unwrap()[0].icon.as_deref(), Some("🍚"));
+        assert_eq!(
+            list(&conn, &ws(dir.path())).unwrap()[0].icon.as_deref(),
+            Some("🍚")
+        );
         set_icon(&conn, dir.path(), &a.id, None).unwrap();
-        assert_eq!(get(dir.path(), &a.id).unwrap().icon, None);
+        assert_eq!(get(&conn, dir.path(), &a.id).unwrap().icon, None);
     }
 
     #[test]
     fn save_content_rejects_non_array_and_keeps_old_content() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
         let blocks = json!([{ "type": "paragraph", "content": "hi" }]);
         save_content(&conn, dir.path(), &a.id, blocks.clone()).unwrap();
 
         let err = save_content(&conn, dir.path(), &a.id, json!({ "not": "array" }));
         assert!(matches!(err, Err(AppError::InvalidInput(_))));
-        assert_eq!(get(dir.path(), &a.id).unwrap().content, blocks);
+        assert_eq!(get(&conn, dir.path(), &a.id).unwrap().content, blocks);
     }
 
     #[test]
@@ -293,9 +357,9 @@ mod tests {
     #[test]
     fn move_to_before_sibling_orders_between() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap().id;
-        let b = create(&conn, dir.path(), None).unwrap().id;
-        let c = create(&conn, dir.path(), None).unwrap().id;
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let c = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
 
         move_to(&conn, dir.path(), &c, None, Some(&b)).unwrap();
         assert_eq!(children(&conn, None), vec![a.clone(), c.clone(), b.clone()]);
@@ -307,16 +371,21 @@ mod tests {
         assert_eq!(children(&conn, None), vec![a.clone(), c.clone(), b.clone()]);
         let meta = move_to(&conn, dir.path(), &b, Some(&a), None).unwrap();
         assert_eq!(meta.parent_id.as_deref(), Some(a.as_str()));
-        assert_eq!(get(dir.path(), &b).unwrap().parent_id, Some(a.clone()));
+        assert_eq!(
+            get(&conn, dir.path(), &b).unwrap().parent_id,
+            Some(a.clone())
+        );
         assert_eq!(children(&conn, None), vec![a, c]);
     }
 
     #[test]
     fn move_before_a_page_that_is_not_a_sibling_is_rejected() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap().id;
-        let child = create(&conn, dir.path(), Some(&a)).unwrap().id;
-        let b = create(&conn, dir.path(), None).unwrap().id;
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let child = create(&conn, dir.path(), &ws(dir.path()), Some(&a))
+            .unwrap()
+            .id;
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
         assert!(matches!(
             move_to(&conn, dir.path(), &b, None, Some(&child)),
             Err(AppError::InvalidInput(_))
@@ -326,9 +395,13 @@ mod tests {
     #[test]
     fn move_into_own_descendant_is_rejected() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap().id;
-        let b = create(&conn, dir.path(), Some(&a)).unwrap().id;
-        let c = create(&conn, dir.path(), Some(&b)).unwrap().id;
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let b = create(&conn, dir.path(), &ws(dir.path()), Some(&a))
+            .unwrap()
+            .id;
+        let c = create(&conn, dir.path(), &ws(dir.path()), Some(&b))
+            .unwrap()
+            .id;
         let before = fs::read(file(dir.path(), &a)).unwrap();
 
         for target in [&a, &b, &c] {
@@ -344,11 +417,11 @@ mod tests {
     #[test]
     fn positions_are_renumbered_when_the_gap_runs_out() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap().id;
-        let b = create(&conn, dir.path(), None).unwrap().id;
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
         let mut expected = vec![a];
         for _ in 0..60 {
-            let n = create(&conn, dir.path(), None).unwrap().id;
+            let n = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
             move_to(&conn, dir.path(), &n, None, Some(&b)).unwrap();
             expected.push(n);
         }
@@ -356,41 +429,45 @@ mod tests {
 
         assert_eq!(children(&conn, None), expected);
         // The files agree with the index after a rebuild.
-        reindex(&conn, dir.path()).unwrap();
+        reindex(&conn, dir.path(), &ws(dir.path())).unwrap();
         assert_eq!(children(&conn, None), expected);
-        let positions: Vec<f64> = list(&conn).unwrap().iter().map(|p| p.position).collect();
+        let positions: Vec<f64> = list(&conn, &ws(dir.path()))
+            .unwrap()
+            .iter()
+            .map(|p| p.position)
+            .collect();
         assert!(positions.windows(2).all(|w| w[1] - w[0] >= 1e-6));
     }
 
     #[test]
     fn reindex_rebuilds_an_empty_index_from_files() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
-        let b = create(&conn, dir.path(), Some(&a.id)).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let b = create(&conn, dir.path(), &ws(dir.path()), Some(&a.id)).unwrap();
         rename(&conn, dir.path(), &b.id, "Child").unwrap();
-        let expected = list(&conn).unwrap();
+        let expected = list(&conn, &ws(dir.path())).unwrap();
 
         let fresh = db::open_in_memory().unwrap();
-        assert_eq!(reindex(&fresh, dir.path()).unwrap(), 2);
-        assert_eq!(list(&fresh).unwrap(), expected);
+        workspaces::reindex_all(&fresh, dir.path()).unwrap();
+        assert_eq!(list(&fresh, &ws(dir.path())).unwrap(), expected);
     }
 
     #[test]
     fn reindex_drops_rows_whose_file_is_gone() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
-        let b = create(&conn, dir.path(), None).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
         fs::remove_file(file(dir.path(), &a.id)).unwrap();
 
-        assert_eq!(reindex(&conn, dir.path()).unwrap(), 1);
+        assert_eq!(reindex(&conn, dir.path(), &ws(dir.path())).unwrap(), 1);
         assert_eq!(children(&conn, None), vec![b.id]);
     }
 
     #[test]
     fn reindex_skips_corrupt_and_tmp_files_and_keeps_them() {
         let (conn, dir) = setup();
-        let good = create(&conn, dir.path(), None).unwrap();
-        let pages = dir.path().join("pages");
+        let good = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let pages = ws_dir(dir.path()).join("pages");
         let corrupt = pages.join("0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b.json");
         let tmp = pages.join("1b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b.json.tmp");
         let other = pages.join("notes.txt");
@@ -398,7 +475,7 @@ mod tests {
         fs::write(&tmp, "{\"id\":").unwrap();
         fs::write(&other, "hello").unwrap();
 
-        assert_eq!(reindex(&conn, dir.path()).unwrap(), 1);
+        assert_eq!(reindex(&conn, dir.path(), &ws(dir.path())).unwrap(), 1);
         assert_eq!(children(&conn, None), vec![good.id.clone()]);
         for path in [&corrupt, &tmp, &other, &file(dir.path(), &good.id)] {
             assert!(path.exists(), "{path:?} was removed");
@@ -409,13 +486,13 @@ mod tests {
     #[test]
     fn list_excludes_trashed_pages() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
-        let b = create(&conn, dir.path(), None).unwrap();
-        let mut trashed = get(dir.path(), &a.id).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let mut trashed = get(&conn, dir.path(), &a.id).unwrap();
         trashed.trashed_at = Some(1);
-        store::write(dir.path(), &trashed).unwrap();
+        store::write(&ws_dir(dir.path()), &trashed).unwrap();
 
-        reindex(&conn, dir.path()).unwrap();
+        reindex(&conn, dir.path(), &ws(dir.path())).unwrap();
         assert_eq!(children(&conn, None), vec![b.id]);
     }
 
@@ -423,12 +500,12 @@ mod tests {
     fn crowded(conn: &Connection, root: &Path) -> Vec<String> {
         let mut ids = Vec::new();
         for n in 0..3 {
-            let mut page = create(conn, root, None).unwrap();
+            let mut page = create(conn, root, &ws(root), None).unwrap();
             page.position = 1.0 + n as f64 * 1e-7;
-            store::write(root, &page).unwrap();
+            store::write(&ws_dir(root), &page).unwrap();
             ids.push(page.id);
         }
-        reindex(conn, root).unwrap();
+        reindex(conn, root, &ws(root)).unwrap();
         ids
     }
 
@@ -438,7 +515,7 @@ mod tests {
         for broken in 0..3 {
             let (conn, dir) = setup();
             let ids = crowded(&conn, dir.path());
-            let x = create(&conn, dir.path(), None).unwrap().id;
+            let x = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
             fs::remove_file(file(dir.path(), &ids[broken])).unwrap();
 
             assert!(move_to(&conn, dir.path(), &x, None, Some(&ids[2])).is_err());
@@ -454,7 +531,7 @@ mod tests {
     fn renumbering_places_the_moved_page_before_its_target() {
         let (conn, dir) = setup();
         let ids = crowded(&conn, dir.path());
-        let x = create(&conn, dir.path(), None).unwrap().id;
+        let x = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
 
         move_to(&conn, dir.path(), &x, None, Some(&ids[2])).unwrap();
         let expected = vec![ids[0].clone(), ids[1].clone(), x, ids[2].clone()];
@@ -464,7 +541,7 @@ mod tests {
     #[test]
     fn a_page_of_an_unknown_kind_is_listed_and_keeps_its_kind() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
         let path = file(dir.path(), &a.id);
         let raw = fs::read_to_string(&path).unwrap();
         fs::write(
@@ -473,7 +550,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(reindex(&conn, dir.path()).unwrap(), 1);
+        assert_eq!(reindex(&conn, dir.path(), &ws(dir.path())).unwrap(), 1);
         assert_eq!(children(&conn, None), vec![a.id.clone()]);
         rename(&conn, dir.path(), &a.id, "Board").unwrap();
         assert!(
@@ -486,20 +563,83 @@ mod tests {
     #[test]
     fn a_page_can_be_moved_next_to_an_orphan_shown_at_the_top_level() {
         let (conn, dir) = setup();
-        let a = create(&conn, dir.path(), None).unwrap().id;
-        let mut orphan = create(&conn, dir.path(), None).unwrap();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let mut orphan = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
         orphan.parent_id = Some("0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b".into());
-        store::write(dir.path(), &orphan).unwrap();
-        reindex(&conn, dir.path()).unwrap();
-        let b = create(&conn, dir.path(), None).unwrap();
+        store::write(&ws_dir(dir.path()), &orphan).unwrap();
+        reindex(&conn, dir.path(), &ws(dir.path())).unwrap();
+        let b = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
         assert!(b.position > orphan.position);
 
         move_to(&conn, dir.path(), &b.id, None, Some(&orphan.id)).unwrap();
-        let top: Vec<String> = repository::siblings(&conn, None)
+        let top: Vec<String> = repository::siblings(&conn, &ws(dir.path()), None)
             .unwrap()
             .into_iter()
             .map(|p| p.id)
             .collect();
         assert_eq!(top, vec![a, b.id, orphan.id]);
+    }
+
+    /// A second workspace next to the default one.
+    fn second(conn: &Connection, notes: &Path) -> String {
+        workspaces::create(conn, notes, "Work").unwrap().id
+    }
+
+    #[test]
+    fn pages_are_listed_per_workspace() {
+        let (conn, dir) = setup();
+        let other = second(&conn, dir.path());
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let b = create(&conn, dir.path(), &other, None).unwrap();
+
+        let ids = |w: &str| -> Vec<String> {
+            list(&conn, w).unwrap().into_iter().map(|p| p.id).collect()
+        };
+        assert_eq!(ids(&ws(dir.path())), vec![a.id.clone()]);
+        assert_eq!(ids(&other), vec![b.id.clone()]);
+        assert_eq!(list(&conn, &other).unwrap()[0].workspace_id, other);
+        assert!(
+            workspaces::store::dir_of(dir.path(), &other)
+                .unwrap()
+                .join(format!("pages/{}.json", b.id))
+                .exists()
+        );
+    }
+
+    #[test]
+    fn create_under_a_parent_from_another_workspace_is_rejected() {
+        let (conn, dir) = setup();
+        let other = second(&conn, dir.path());
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        assert!(matches!(
+            create(&conn, dir.path(), &other, Some(&a.id)),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(list(&conn, &other).unwrap().is_empty());
+    }
+
+    #[test]
+    fn move_to_a_parent_in_another_workspace_is_rejected() {
+        let (conn, dir) = setup();
+        let other = second(&conn, dir.path());
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let b = create(&conn, dir.path(), &other, None).unwrap().id;
+        let before = fs::read(file(dir.path(), &a)).unwrap();
+
+        assert!(matches!(
+            move_to(&conn, dir.path(), &a, Some(&b), None),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert_eq!(fs::read(file(dir.path(), &a)).unwrap(), before);
+    }
+
+    #[test]
+    fn get_finds_the_page_without_being_told_its_workspace() {
+        let (conn, dir) = setup();
+        let other = second(&conn, dir.path());
+        let b = create(&conn, dir.path(), &other, None).unwrap();
+        assert_eq!(get(&conn, dir.path(), &b.id).unwrap(), b);
+        rename(&conn, dir.path(), &b.id, "In work").unwrap();
+        assert_eq!(get(&conn, dir.path(), &b.id).unwrap().title, "In work");
     }
 }

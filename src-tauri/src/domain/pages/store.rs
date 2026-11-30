@@ -94,6 +94,7 @@ mod tests {
             created_at: 1_700_000_000_000,
             updated_at: 1_700_000_000_001,
             trashed_at: None,
+            cover: None,
             content: json!([{ "type": "paragraph" }]),
             extra: serde_json::Map::new(),
         }

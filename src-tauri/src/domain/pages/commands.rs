@@ -6,20 +6,25 @@ use crate::shared::error::AppResult;
 use tauri::State;
 
 #[tauri::command]
-pub fn list_pages(state: State<AppState>) -> AppResult<Vec<PageMeta>> {
-    super::list(&state.db.lock().unwrap())
+pub fn list_pages(state: State<AppState>, workspace_id: String) -> AppResult<Vec<PageMeta>> {
+    super::list(&state.db.lock().unwrap(), &workspace_id)
 }
 
 #[tauri::command]
 pub fn get_page(state: State<AppState>, id: String) -> AppResult<Page> {
-    super::get(&state.notes_dir, &id)
+    super::get(&state.db.lock().unwrap(), &state.notes_dir, &id)
 }
 
 #[tauri::command]
-pub fn create_page(state: State<AppState>, parent_id: Option<String>) -> AppResult<Page> {
+pub fn create_page(
+    state: State<AppState>,
+    workspace_id: String,
+    parent_id: Option<String>,
+) -> AppResult<Page> {
     super::create(
         &state.db.lock().unwrap(),
         &state.notes_dir,
+        &workspace_id,
         parent_id.as_deref(),
     )
 }

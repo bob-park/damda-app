@@ -57,6 +57,9 @@ pub struct Page {
     pub updated_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trashed_at: Option<i64>,
+    /// File name of one of this page's attachments, shown as the cover image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
     /// BlockNote block array; `[]` when empty.
     pub content: serde_json::Value,
     /// Fields this version does not know. Kept so a rewrite never drops another version's data.
@@ -64,11 +67,13 @@ pub struct Page {
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
-/// `Page` without `content` and `extra`: what the index stores and the tree shows.
+/// `Page` without `content` and `extra`, plus its workspace: what the index stores and the tree shows.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageMeta {
     pub id: String,
+    /// Not stored in the page file: the folder the file sits in is the truth.
+    pub workspace_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
     pub title: String,
@@ -80,12 +85,15 @@ pub struct PageMeta {
     pub updated_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trashed_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
 }
 
 impl Page {
-    pub fn meta(&self) -> PageMeta {
+    pub fn meta(&self, workspace_id: &str) -> PageMeta {
         PageMeta {
             id: self.id.clone(),
+            workspace_id: workspace_id.to_string(),
             parent_id: self.parent_id.clone(),
             title: self.title.clone(),
             icon: self.icon.clone(),
@@ -94,6 +102,7 @@ impl Page {
             created_at: self.created_at,
             updated_at: self.updated_at,
             trashed_at: self.trashed_at,
+            cover: self.cover.clone(),
         }
     }
 }

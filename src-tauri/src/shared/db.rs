@@ -8,6 +8,7 @@ use std::path::Path;
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_init.sql"),
     include_str!("migrations/0002_pages.sql"),
+    include_str!("migrations/0003_workspaces.sql"),
 ];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -107,6 +108,39 @@ mod tests {
             .query_row("SELECT count(*) FROM pages", [], |r| r.get(0))
             .unwrap();
         assert_eq!(pages, 0);
+        assert_eq!(
+            repository::get(&conn, "greeting").unwrap().as_deref(),
+            Some("Hi")
+        );
+    }
+
+    #[test]
+    fn migration_3_recreates_pages_with_a_workspace_column() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.execute_batch(MIGRATIONS[1]).unwrap();
+            conn.pragma_update(None, "user_version", 2).unwrap();
+            conn.execute(
+                "INSERT INTO pages VALUES ('p', NULL, 't', NULL, 'page', 1.0, 1, 1, NULL)",
+                [],
+            )
+            .unwrap();
+            repository::set(&conn, "greeting", "Hi").unwrap();
+        }
+
+        let conn = open(&path).unwrap();
+        // The index is rebuilt from the files at startup, so the old rows are simply dropped.
+        let pages: i64 = conn
+            .query_row("SELECT count(workspace_id) FROM pages", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(pages, 0);
+        let workspaces: i64 = conn
+            .query_row("SELECT count(*) FROM workspaces", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(workspaces, 0);
         assert_eq!(
             repository::get(&conn, "greeting").unwrap().as_deref(),
             Some("Hi")
