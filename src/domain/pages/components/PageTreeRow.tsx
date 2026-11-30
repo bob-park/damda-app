@@ -8,6 +8,8 @@ import { displayTitle } from '@/utils/pageTree';
 
 import cx from 'classnames';
 
+import PageIcon from './PageIcon';
+
 const MOVES = [
   ['up', 'moveUp'],
   ['down', 'moveDown'],
@@ -30,6 +32,7 @@ interface PageTreeRowProps {
   onAddChild: () => void;
   onMove: (action: MoveAction) => void;
   onTrash: () => void;
+  onCopyLink: () => void;
   onFocus: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onDragStart: () => void;
@@ -51,6 +54,7 @@ export default function PageTreeRow({
   onAddChild,
   onMove,
   onTrash,
+  onCopyLink,
   onFocus,
   onKeyDown,
   onDragStart,
@@ -150,7 +154,7 @@ export default function PageTreeRow({
         <Icon name="chevron" size={12} />
       </button>
       <span className="flex w-4 shrink-0 justify-center" aria-hidden="true">
-        {page.icon ?? <Icon name="page" size={14} />}
+        <PageIcon page={page} size={14} />
       </span>
       <span className="min-w-0 flex-1 truncate" title={displayTitle(page.title, t.pages.untitled)}>
         {displayTitle(page.title, t.pages.untitled)}
@@ -224,6 +228,17 @@ export default function PageTreeRow({
             </button>
           ))}
           <div className="border-divider my-1 border-t" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="hover:bg-subtle cursor-pointer rounded-lg px-2.5 py-1.5 text-left"
+            onClick={() => {
+              closeMenu();
+              onCopyLink();
+            }}
+          >
+            {t.pages.copyLink}
+          </button>
           <button
             type="button"
             role="menuitem"

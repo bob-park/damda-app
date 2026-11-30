@@ -95,6 +95,20 @@ pub fn purge_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> 
     super::purge(&state.db.lock().unwrap(), &state.notes_dir, &id)
 }
 
+#[tauri::command]
+pub fn set_page_cover(
+    state: State<AppState>,
+    id: String,
+    cover: Option<String>,
+) -> AppResult<PageMeta> {
+    super::set_cover(
+        &state.db.lock().unwrap(),
+        &state.notes_dir,
+        &id,
+        cover.as_deref(),
+    )
+}
+
 /// The file is the raw request body (no JSON round trip for megabytes of image); the page id
 /// and the original file name travel in headers.
 #[tauri::command]

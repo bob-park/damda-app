@@ -55,6 +55,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app::window::open_settings,
             app::quit::confirm_quit,
+            app::opener::open_external,
             app::autostart::get_autostart,
             app::autostart::set_autostart,
             app::updater::check_update,
@@ -82,6 +83,7 @@ pub fn run() {
             pages::commands::restore_page,
             pages::commands::list_trash,
             pages::commands::purge_page,
+            pages::commands::set_page_cover,
             pages::commands::save_attachment,
             pages::commands::attachment_path,
             pages::commands::open_attachment,

@@ -1,10 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
+import { saveAttachment } from '@/domain/pages/apis/pages';
 import type { Page } from '@/domain/pages/apis/pages.dto';
-import { usePageIconUpdate, usePageRename, usePages } from '@/domain/pages/queries/pages';
-import Icon from '@/shared/components/icon/Icon';
+import {
+  useAttachmentUrl,
+  usePageCoverUpdate,
+  usePageIconUpdate,
+  usePageRename,
+  usePages,
+} from '@/domain/pages/queries/pages';
 import useAutosave from '@/shared/hooks/useAutosave';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
+import { useStore } from '@/shared/store/rootStore';
+
+import PageIcon, { imageIcon } from './PageIcon';
 
 const SAVE_DELAY_MS = 1000;
 
@@ -13,9 +22,16 @@ const firstGrapheme = (text: string) => [...new Intl.Segmenter().segment(text.tr
 
 /** Page icon and title above the editor. Both save on their own; there is no save button. */
 export default function PageTitle({ page, onEnter }: { page: Page; onEnter: () => void }) {
+  // ref
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pickingRef = useRef<'cover' | 'icon'>('cover');
+
   // state
   const [title, setTitle] = useState(page.title);
   const [iconDraft, setIconDraft] = useState<string>();
+
+  // store
+  const showError = useStore((s) => s.showError);
 
   // hooks
   const { t } = useI18n();
@@ -24,12 +40,37 @@ export default function PageTitle({ page, onEnter }: { page: Page; onEnter: () =
   const { pages } = usePages();
   const { renamePage } = usePageRename();
   const { updatePageIcon } = usePageIconUpdate();
+  const { updatePageCover } = usePageCoverUpdate();
 
   const { schedule } = useAutosave<string>((value) => renamePage({ id: page.id, title: value }), SAVE_DELAY_MS);
 
   // handle
   // The list cache follows icon changes; the loaded page is only the starting point.
-  const icon = pages.find((item) => item.id === page.id)?.icon;
+  const meta = pages.find((item) => item.id === page.id);
+  const icon = meta?.icon;
+  const { url: coverUrl } = useAttachmentUrl(page.id, meta?.cover);
+
+  const pickImage = (target: 'cover' | 'icon') => {
+    pickingRef.current = target;
+    fileRef.current?.click();
+  };
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    void saveAttachment(page.id, file)
+      .then((stored) => {
+        if (pickingRef.current === 'cover') {
+          updatePageCover({ id: page.id, cover: stored });
+        } else {
+          updatePageIcon({ id: page.id, icon: imageIcon(stored) });
+          setIconDraft(undefined);
+        }
+      })
+      .catch(showError);
+  };
 
   const commitIcon = () => {
     if (iconDraft !== undefined) {
@@ -38,35 +79,73 @@ export default function PageTitle({ page, onEnter }: { page: Page; onEnter: () =
     }
   };
 
+  const LINK = 'text-muted hover:bg-subtle cursor-pointer rounded-lg px-2 py-1 text-[12px]';
+
   return (
-    <div className="flex flex-col items-start gap-2 px-[54px] pb-3">
-      {iconDraft === undefined ? (
-        <button
-          type="button"
-          aria-label={t.pages.icon}
-          title={t.pages.icon}
-          className="text-muted hover:bg-subtle flex size-10 cursor-pointer items-center justify-center rounded-xl text-[28px]"
-          onClick={() => setIconDraft(icon ?? '')}
-        >
-          {icon ?? <Icon name="page" size={22} />}
-        </button>
-      ) : (
-        <input
-          autoFocus
-          aria-label={t.pages.icon}
-          value={iconDraft}
-          className="border-base-300 bg-base-100 h-10 w-16 rounded-xl border text-center text-[24px]"
-          onChange={(e) => setIconDraft(e.target.value)}
-          onBlur={commitIcon}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              commitIcon();
-            } else if (e.key === 'Escape') {
-              setIconDraft(undefined);
-            }
-          }}
-        />
-      )}
+    <div className="group/title flex flex-col items-start gap-2 px-[54px] pb-3">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          handleFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {coverUrl && <img src={coverUrl} alt="" className="h-[180px] w-full rounded-xl object-cover" />}
+      <div className="flex items-end gap-1">
+        {iconDraft === undefined ? (
+          <button
+            type="button"
+            aria-label={t.pages.icon}
+            title={t.pages.icon}
+            className="text-muted hover:bg-subtle flex size-10 cursor-pointer items-center justify-center rounded-xl"
+            onClick={() => setIconDraft(icon?.startsWith('attachment:') ? '' : (icon ?? ''))}
+          >
+            <PageIcon page={{ id: page.id, icon }} size={icon ? 28 : 22} />
+          </button>
+        ) : (
+          <>
+            <input
+              autoFocus
+              aria-label={t.pages.icon}
+              value={iconDraft}
+              className="border-base-300 bg-base-100 h-10 w-16 rounded-xl border text-center text-[24px]"
+              onChange={(e) => setIconDraft(e.target.value)}
+              onBlur={(e) => {
+                // Moving to "Upload image" must not commit the half-typed emoji first.
+                if (!e.relatedTarget?.closest('[data-icon-actions]')) {
+                  commitIcon();
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  commitIcon();
+                } else if (e.key === 'Escape') {
+                  setIconDraft(undefined);
+                }
+              }}
+            />
+            <span data-icon-actions>
+              <button type="button" className={LINK} onClick={() => pickImage('icon')}>
+                {t.pages.uploadIcon}
+              </button>
+            </span>
+          </>
+        )}
+        {/* Shown on hover or keyboard focus, like the tree row actions. */}
+        <span className="flex opacity-0 group-focus-within/title:opacity-100 group-hover/title:opacity-100">
+          <button type="button" className={LINK} onClick={() => pickImage('cover')}>
+            {meta?.cover ? t.pages.changeCover : t.pages.addCover}
+          </button>
+          {meta?.cover && (
+            <button type="button" className={LINK} onClick={() => updatePageCover({ id: page.id })}>
+              {t.pages.removeCover}
+            </button>
+          )}
+        </span>
+      </div>
       <input
         aria-label={t.pages.title}
         value={title}

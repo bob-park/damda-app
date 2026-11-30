@@ -66,3 +66,7 @@ export async function attachmentUrl({ pageId, file }: { pageId: string; file: st
 export async function openAttachment({ pageId, file }: { pageId: string; file: string }) {
   return call<void>('open_attachment', { pageId, file });
 }
+
+export async function setPageCover({ id, cover }: { id: string; cover?: string }) {
+  return call<PageMeta>('set_page_cover', { id, cover });
+}

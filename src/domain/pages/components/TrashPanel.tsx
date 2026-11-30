@@ -7,6 +7,8 @@ import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { displayTitle } from '@/utils/pageTree';
 
+import PageIcon from './PageIcon';
+
 const ACTION = 'text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md';
 
 /** Pages in the trash of the workspace on screen: bring one back, or delete it for good. */
@@ -35,7 +37,7 @@ export default function TrashPanel() {
             return (
               <li key={page.id} className="hover:bg-subtle flex h-7 shrink-0 items-center gap-1 rounded-lg pr-1 pl-1.5">
                 <span className="flex w-4 shrink-0 justify-center" aria-hidden="true">
-                  {page.icon ?? <Icon name="page" size={14} />}
+                  <PageIcon page={page} size={14} />
                 </span>
                 <span className="min-w-0 flex-1 truncate" title={title}>
                   {title}

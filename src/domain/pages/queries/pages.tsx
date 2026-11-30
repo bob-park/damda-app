@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  attachmentUrl,
   createPage,
   getPage,
   listPages,
@@ -10,6 +11,7 @@ import {
   renamePage,
   restorePage,
   savePageContent,
+  setPageCover,
   setPageIcon,
   trashPage,
 } from '@/domain/pages/apis/pages';
@@ -211,4 +213,36 @@ export function usePagePurge(handle: QueryMutationHandle<string[]> = {}) {
   const { mutate, isLoading } = useTrashMutation('purge', purgePage, handle);
 
   return { purgePage: mutate, isLoading };
+}
+
+export function usePageCoverUpdate({ onSuccess, onError }: QueryMutationHandle<PageMeta> = {}) {
+  const queryClient = useQueryClient();
+
+  const { mutate, isPending } = useMutation<PageMeta, AppError, { id: string; cover?: string }>({
+    mutationKey: ['pages', 'cover', 'update'],
+    mutationFn: setPageCover,
+    onSuccess: (data) => {
+      patchList(queryClient, data);
+
+      onSuccess?.(data);
+    },
+    onError: (err) => {
+      onError?.(err);
+    },
+  });
+
+  return { updatePageCover: mutate, isLoading: isPending };
+}
+
+/** A loadable URL for one of a page's attachments; undefined while resolving or when there is no file. */
+export function useAttachmentUrl(pageId: string, file: string | undefined) {
+  const { data } = useQuery<string>({
+    queryKey: ['pages', 'attachment', pageId, file],
+    queryFn: () => attachmentUrl({ pageId, file: file ?? '' }),
+    enabled: file !== undefined,
+    staleTime: Infinity,
+    retry: false,
+  });
+
+  return { url: file === undefined ? undefined : data };
 }

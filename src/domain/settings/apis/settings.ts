@@ -42,3 +42,8 @@ export async function getAutostart() {
 export async function setAutostart(enabled: boolean) {
   return call<boolean>('set_autostart', { enabled });
 }
+
+/** Opens a web or mail link in the Mac's default app. Rust refuses every other scheme. */
+export async function openExternal(url: string) {
+  return call<void>('open_external', { url });
+}

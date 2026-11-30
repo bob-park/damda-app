@@ -8,6 +8,8 @@ import { displayTitle } from '@/utils/pageTree';
 
 import cx from 'classnames';
 
+import PageIcon from './PageIcon';
+
 /** Open pages as tabs. Middle-click or ⌘W closes one; `+` or ⌘N creates a page in a new tab. */
 export default function TabBar() {
   // store
@@ -118,7 +120,11 @@ export default function TabBar() {
                 className="flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-1 pl-2.5"
                 onClick={() => openPage(id)}
               >
-                {page?.icon && <span aria-hidden="true">{page.icon}</span>}
+                {page?.icon && (
+                  <span aria-hidden="true" className="flex shrink-0">
+                    <PageIcon page={page} size={14} />
+                  </span>
+                )}
                 <span className="truncate" title={displayTitle(page?.title ?? '', t.pages.untitled)}>
                   {displayTitle(page?.title ?? '', t.pages.untitled)}
                 </span>

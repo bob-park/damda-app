@@ -2,7 +2,8 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
 import { attachmentUrl, openAttachment, saveAttachment } from '@/domain/pages/apis/pages';
 import type { Page } from '@/domain/pages/apis/pages.dto';
-import { usePage, usePageContentSave } from '@/domain/pages/queries/pages';
+import { usePage, usePageContentSave, usePages } from '@/domain/pages/queries/pages';
+import { openExternal } from '@/domain/settings/apis/settings';
 import useAutosave from '@/shared/hooks/useAutosave';
 import useResolvedTheme from '@/shared/hooks/useResolvedTheme';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -10,6 +11,7 @@ import { useStore } from '@/shared/store/rootStore';
 import { parseRef, toRef } from '@/utils/attachmentRef';
 import { normalizeFenceLanguages } from '@/utils/markdownFences';
 import { buildOutline } from '@/utils/outline';
+import { linkTarget } from '@/utils/pageLink';
 
 import { syntaxHighlighter } from '@blocknote/code-block';
 import { type PartialBlock, combineByGroup, filterSuggestionItems } from '@blocknote/core';
@@ -105,6 +107,7 @@ function LoadedEditor({ page }: { page: Page }) {
 
   // store
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
+  const openPage = useStore((s) => s.openPage);
   const showError = useStore((s) => s.showError);
 
   // hooks
@@ -147,6 +150,7 @@ function LoadedEditor({ page }: { page: Page }) {
   });
 
   // queries
+  const { pages } = usePages();
   const { savePageContent } = usePageContentSave();
 
   const { schedule } = useAutosave<unknown[]>((content) => savePageContent({ id: page.id, content }), SAVE_DELAY_MS);
@@ -155,6 +159,31 @@ function LoadedEditor({ page }: { page: Page }) {
   const handleChange = () => {
     schedule(editor.document);
     setOutline(buildOutline(editor.document));
+  };
+
+  /**
+   * A link never navigates the webview. A page link opens that page, a web or mail link goes
+   * to the default app, anything else does nothing.
+   */
+  const handleLinkClick = (e: React.MouseEvent) => {
+    const anchor = e.target instanceof Element ? e.target.closest('a[href]') : undefined;
+
+    if (!anchor || !anchor.closest('.bn-editor')) {
+      return;
+    }
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const target = linkTarget(anchor.getAttribute('href') ?? '');
+
+    if (target.kind === 'external') {
+      void openExternal(target.url).catch(showError);
+    } else if (target.kind === 'page' && pages.some((item) => item.id === target.id)) {
+      openPage(target.id, e.metaKey);
+    } else if (target.kind === 'page') {
+      showError({ code: 'NOT_FOUND', message: `page ${target.id}` });
+    }
   };
 
   /** Double-clicking a file block opens the file in its default app. */
@@ -191,7 +220,11 @@ function LoadedEditor({ page }: { page: Page }) {
   return (
     <div className="flex min-w-0 flex-1">
       <div ref={scrollerRef} className="relative min-w-0 flex-1 overflow-y-auto select-text">
-        <div className="mx-auto w-full max-w-[860px] px-2 py-10" onDoubleClick={handleDoubleClick}>
+        <div
+          className="mx-auto w-full max-w-[860px] px-2 py-10"
+          onClickCapture={handleLinkClick}
+          onDoubleClick={handleDoubleClick}
+        >
           <PageTitle page={page} onEnter={() => editor.focus()} />
           <BlockNoteView
             editor={editor}

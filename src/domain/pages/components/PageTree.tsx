@@ -4,6 +4,7 @@ import { usePageCreate, usePageMove, usePageTrash, usePages } from '@/domain/pag
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
+import { pageLink } from '@/utils/pageLink';
 import { type DropZone, type MoveAction, buildTree, dropTarget, moveTarget, visibleRows } from '@/utils/pageTree';
 
 import PageTreeRow from './PageTreeRow';
@@ -149,6 +150,9 @@ export default function PageTree() {
               onAddChild={() => createPage(node.page.id)}
               onMove={(action) => handleMove(node.page.id, action)}
               onTrash={() => trashPage(node.page.id)}
+              onCopyLink={() => {
+                void navigator.clipboard.writeText(pageLink(node.page.id));
+              }}
               onFocus={() => setFocusedId(node.page.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
               onDragStart={() => setDragId(node.page.id)}

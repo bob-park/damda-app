@@ -291,6 +291,19 @@ pub fn list_trash(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
     repository::list_trash(conn, ws_id)
 }
 
+/// The cover is one of the page's own attachments, named by its stored file name.
+pub fn set_cover(
+    conn: &Connection,
+    notes: &Path,
+    id: &str,
+    cover: Option<&str>,
+) -> AppResult<PageMeta> {
+    if let Some(file) = cover {
+        attachment_path(conn, notes, id, file)?;
+    }
+    mutate(conn, notes, id, |p| p.cover = cover.map(str::to_string))
+}
+
 /// Stores an uploaded file for page `id` and returns the stored file name.
 pub fn save_attachment(
     conn: &Connection,
@@ -889,5 +902,31 @@ mod tests {
             Err(AppError::NotFound(_))
         ));
         assert!(file(dir.path(), &keep).exists());
+    }
+
+    #[test]
+    fn set_cover_sets_and_clears_and_survives_a_rewrite() {
+        let (conn, dir) = setup();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        let file = save_attachment(&conn, dir.path(), &a, "cover.jpg", b"jpg").unwrap();
+
+        let meta = set_cover(&conn, dir.path(), &a, Some(&file)).unwrap();
+        assert_eq!(meta.cover.as_deref(), Some(file.as_str()));
+        rename(&conn, dir.path(), &a, "Titled").unwrap();
+        assert_eq!(
+            get(&conn, dir.path(), &a).unwrap().cover.as_deref(),
+            Some(file.as_str())
+        );
+        assert_eq!(
+            list(&conn, &ws(dir.path())).unwrap()[0].cover.as_deref(),
+            Some(file.as_str())
+        );
+
+        // Only a stored attachment name is accepted: the value ends up in a file path.
+        assert!(matches!(
+            set_cover(&conn, dir.path(), &a, Some("../x.png")),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert_eq!(set_cover(&conn, dir.path(), &a, None).unwrap().cover, None);
     }
 }
