@@ -273,6 +273,328 @@ pub fn block(block: &Value, children: Vec<Value>, notes: &mut Notes) -> Vec<Valu
     }
 }
 
+/// Unix milliseconds of an ISO time in UTC (`2020-03-17T19:10:04.968Z`), as the API sends them.
+pub fn millis(iso: &str) -> Option<i64> {
+    let num = |range: std::ops::Range<usize>| iso.get(range)?.parse::<i64>().ok();
+    let (y, m, d) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    let (h, min, sec) = (num(11..13)?, num(14..16)?, num(17..19)?);
+    let ms = iso
+        .get(19..)?
+        .strip_prefix('.')
+        .and_then(|f| f.get(..3)?.parse::<i64>().ok())
+        .unwrap_or(0);
+    // Days from 1970-01-01 (Howard Hinnant's civil-from-days, inverted).
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    Some((((days * 24 + h) * 60 + min) * 60 + sec) * 1000 + ms)
+}
+
+fn options(list: &Value) -> Value {
+    let out: Vec<Value> = list
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|o| {
+            let color = o["color"]
+                .as_str()
+                .filter(|c| COLORS.contains(c))
+                .unwrap_or("gray");
+            json!({ "id": o["id"], "name": o["name"], "color": color })
+        })
+        .collect();
+    Value::Array(out)
+}
+
+/// A data source's schema → property definitions. The title comes first; the rest follow in
+/// name order. A type without an equivalent becomes text and is noted.
+pub fn properties(schema: &Value, notes: &mut Notes) -> Vec<Value> {
+    let mut out = vec![json!({ "id": "title", "name": "Title", "type": "title" })];
+    for (name, prop) in schema.as_object().into_iter().flatten() {
+        let kind = prop["type"].as_str().unwrap_or_default();
+        let mut def = json!({ "id": prop["id"], "name": name });
+        def["type"] = json!(match kind {
+            "title" => {
+                out[0]["name"] = json!(name);
+                continue;
+            }
+            "multi_select" => "multiSelect",
+            "select" | "status" => "select",
+            "date" | "created_time" | "last_edited_time" => "date",
+            "checkbox" => "checkbox",
+            "url" => "url",
+            "rich_text" | "number" | "email" | "phone_number" | "people" | "created_by"
+            | "last_edited_by" | "unique_id" => "text",
+            other => {
+                notes.add(format!("property “{name}” ({other}) → text"));
+                "text"
+            }
+        });
+        if matches!(kind, "select" | "status" | "multi_select") {
+            def["options"] = options(&prop[kind]["options"]);
+        }
+        out.push(def);
+    }
+    out
+}
+
+fn day(value: &Value) -> Option<&str> {
+    value.as_str()?.get(..10)
+}
+
+/// A value of any Notion type as the text a person would read.
+fn as_text(kind: &str, value: &Value) -> String {
+    match kind {
+        "rich_text" | "title" => plain(value),
+        "people" | "files" => {
+            let names: Vec<&str> = value
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p["name"].as_str())
+                .collect();
+            names.join(", ")
+        }
+        "created_by" | "last_edited_by" => value["name"].as_str().unwrap_or_default().to_owned(),
+        "unique_id" => match (value["prefix"].as_str(), &value["number"]) {
+            (Some(prefix), n) if !n.is_null() => format!("{prefix}-{n}"),
+            (_, n) if !n.is_null() => n.to_string(),
+            _ => String::new(),
+        },
+        // A formula or rollup wraps a value of another type.
+        "formula" | "rollup" => value["type"]
+            .as_str()
+            .map(|inner| as_text(inner, &value[inner]))
+            .unwrap_or_default(),
+        "date" => [day(&value["start"]), day(&value["end"])]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" → "),
+        "array" => value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|v| {
+                as_text(
+                    v["type"].as_str().unwrap_or_default(),
+                    &v[v["type"].as_str().unwrap_or_default()],
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        // Ids of other pages mean nothing as text.
+        "relation" => String::new(),
+        _ => match value {
+            Value::String(s) => s.clone(),
+            Value::Number(n) => n.to_string(),
+            Value::Bool(b) => b.to_string(),
+            _ => String::new(),
+        },
+    }
+}
+
+/// A row's title and its values by property id. Empty values are left out.
+pub fn row(page: &Value, defs: &[Value]) -> (String, serde_json::Map<String, Value>) {
+    let mut title = String::new();
+    let mut values = serde_json::Map::new();
+    for prop in page["properties"]
+        .as_object()
+        .into_iter()
+        .flat_map(|props| props.values())
+    {
+        let kind = prop["type"].as_str().unwrap_or_default();
+        let value = &prop[kind];
+        if kind == "title" {
+            title = plain(value);
+            continue;
+        }
+        let Some(def) = defs.iter().find(|d| d["id"] == prop["id"]) else {
+            continue;
+        };
+        let converted = match def["type"].as_str().unwrap_or_default() {
+            "select" => value["id"].clone(),
+            "multiSelect" => Value::Array(
+                value
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|o| o["id"].clone())
+                    .collect(),
+            ),
+            "checkbox" => value.clone(),
+            "date" => {
+                // A date property holds {start, end}; a created/edited time is the time itself.
+                let (start, end) = if value.is_object() {
+                    (day(&value["start"]), day(&value["end"]))
+                } else {
+                    (day(value), None)
+                };
+                match (start, end) {
+                    (Some(start), Some(end)) => json!({ "start": start, "end": end }),
+                    (Some(start), None) => json!({ "start": start }),
+                    _ => Value::Null,
+                }
+            }
+            _ => json!(as_text(kind, value)),
+        };
+        let empty = match &converted {
+            Value::Null => true,
+            Value::String(s) => s.is_empty(),
+            Value::Array(a) => a.is_empty(),
+            _ => false,
+        };
+        if !empty {
+            values.insert(def["id"].as_str().unwrap_or_default().to_owned(), converted);
+        }
+    }
+    (title, values)
+}
+
+/// The definition a view refers to, by Notion property id or by name.
+fn find<'a>(defs: &'a [Value], reference: &Value) -> Option<&'a Value> {
+    defs.iter()
+        .find(|d| d["id"] == *reference || d["name"] == *reference)
+}
+
+/// One condition of a Notion filter → a Damda filter, when the operator has an equivalent.
+fn condition(cond: &Value, defs: &[Value]) -> Option<Value> {
+    let def = find(defs, &cond["property"])?;
+    let (op, value) = cond
+        .as_object()?
+        .iter()
+        .find(|(k, v)| *k != "property" && v.is_object())
+        .and_then(|(_, v)| v.as_object()?.iter().next())?;
+    let kind = def["type"].as_str()?;
+    let option = |name: &Value| {
+        let list = def["options"].as_array()?;
+        list.iter()
+            .find(|o| o["name"] == *name)
+            .map(|o| o["id"].clone())
+    };
+    let (op, value) = match (kind, op.as_str()) {
+        (_, "is_empty") => ("isEmpty", None),
+        (_, "is_not_empty") => ("isNotEmpty", None),
+        ("checkbox", "equals") => (
+            if *value == true {
+                "checked"
+            } else {
+                "unchecked"
+            },
+            None,
+        ),
+        ("checkbox", "does_not_equal") => (
+            if *value == true {
+                "unchecked"
+            } else {
+                "checked"
+            },
+            None,
+        ),
+        ("select", "equals") => ("is", Some(option(value)?)),
+        ("select", "does_not_equal") => ("isNot", Some(option(value)?)),
+        ("multiSelect", "contains") => ("contains", Some(option(value)?)),
+        ("multiSelect", "does_not_contain") => ("notContains", Some(option(value)?)),
+        ("date", "equals") => ("is", Some(json!(day(value)?))),
+        ("date", "before") => ("before", Some(json!(day(value)?))),
+        ("date", "after") => ("after", Some(json!(day(value)?))),
+        ("title" | "text" | "url", "contains") => ("contains", Some(value.clone())),
+        ("title" | "text" | "url", "does_not_contain") => ("notContains", Some(value.clone())),
+        _ => return None,
+    };
+    let mut out = json!({ "propertyId": def["id"], "op": op });
+    if let Some(value) = value {
+        out["value"] = value;
+    }
+    Some(out)
+}
+
+/// A Notion view → a Damda view. A layout Damda does not have becomes a table; a filter or
+/// sort that cannot be expressed is left out. Both are noted. Field names inside a view were
+/// taken from the documentation, not from a live answer: every lookup tolerates absence.
+pub fn view(view: &Value, defs: &[Value], notes: &mut Notes) -> Option<Value> {
+    let name = view["name"].as_str().unwrap_or_default();
+    let config = &view["configuration"];
+    let kind = match view["type"]
+        .as_str()
+        .or(config["type"].as_str())
+        .unwrap_or("table")
+    {
+        kind @ ("table" | "list" | "board") => kind,
+        other => {
+            notes.add(format!("view “{name}”: {other} → table"));
+            "table"
+        }
+    };
+    let visible: Vec<Value> = defs.iter().map(|d| d["id"].clone()).collect();
+    let mut out = json!({ "id": view["id"], "name": name, "type": kind, "visible": visible, "filters": [], "sorts": [] });
+
+    let filter = if view["filter"].is_null() {
+        &config["filter"]
+    } else {
+        &view["filter"]
+    };
+    if filter.is_object() {
+        // A flat "and" (or a single condition) is all Damda's filters can say.
+        let single = [filter.clone()];
+        let conditions = filter["and"].as_array().map_or(&single[..], Vec::as_slice);
+        let converted: Vec<Value> = conditions
+            .iter()
+            .filter_map(|c| condition(c, defs))
+            .collect();
+        if converted.len() != conditions.len() {
+            notes.add(format!("view “{name}”: a filter was left out"));
+        }
+        out["filters"] = Value::Array(converted);
+    }
+    let sorts = if view["sorts"].is_null() {
+        &config["sorts"]
+    } else {
+        &view["sorts"]
+    };
+    for sort in sorts.as_array().into_iter().flatten() {
+        match find(defs, &sort["property"]) {
+            Some(def) => {
+                let direction = if sort["direction"] == "descending" {
+                    "desc"
+                } else {
+                    "asc"
+                };
+                out["sorts"]
+                    .as_array_mut()?
+                    .push(json!({ "propertyId": def["id"], "direction": direction }));
+            }
+            None => notes.add(format!("view “{name}”: a sort was left out")),
+        }
+    }
+    if kind == "board" {
+        let group = &config["group_by"];
+        let wanted = [
+            &group["property"],
+            &group["property_id"],
+            &group["property_name"],
+        ]
+        .into_iter()
+        .find_map(|r| find(defs, r));
+        let select = |d: &&Value| d["type"] == "select";
+        match wanted.filter(select) {
+            Some(def) => out["groupBy"] = def["id"].clone(),
+            None => {
+                if let Some(def) = defs.iter().find(select) {
+                    out["groupBy"] = def["id"].clone();
+                    let by = def["name"].as_str().unwrap_or_default();
+                    notes.add(format!(
+                        "view “{name}”: grouped by “{by}” (its grouping could not be read)"
+                    ));
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -643,5 +965,202 @@ mod tests {
             vec![a.clone(), a]
         );
         assert_eq!(notes, Notes::default());
+    }
+
+    fn schema() -> Value {
+        json!({
+            "Name": { "id": "title", "name": "Name", "type": "title", "title": {} },
+            "Tags": { "id": "tg", "name": "Tags", "type": "multi_select", "multi_select": { "options": [
+                { "id": "o1", "name": "linux", "color": "blue" }, { "id": "o2", "name": "docker", "color": "default" }] } },
+            "State": { "id": "st", "name": "State", "type": "status", "status": { "options": [
+                { "id": "s1", "name": "Todo", "color": "red" }, { "id": "s2", "name": "Done", "color": "green" }], "groups": [] } },
+            "Kind": { "id": "kd", "name": "Kind", "type": "select", "select": { "options": [{ "id": "k1", "name": "A", "color": "purple" }] } },
+            "When": { "id": "wh", "name": "When", "type": "date", "date": {} },
+            "Done": { "id": "dn", "name": "Done", "type": "checkbox", "checkbox": {} },
+            "Link": { "id": "ln", "name": "Link", "type": "url", "url": {} },
+            "Memo": { "id": "mm", "name": "Memo", "type": "rich_text", "rich_text": {} },
+            "Count": { "id": "ct", "name": "Count", "type": "number", "number": { "format": "number" } },
+            "Who": { "id": "wo", "name": "Who", "type": "people", "people": {} },
+            "Edited": { "id": "ed", "name": "Edited", "type": "last_edited_time", "last_edited_time": {} },
+            "Sum": { "id": "sm", "name": "Sum", "type": "formula", "formula": { "expression": "1+1" } },
+            "Rel": { "id": "rl", "name": "Rel", "type": "relation", "relation": {} },
+        })
+    }
+
+    fn def<'a>(defs: &'a [Value], id: &str) -> &'a Value {
+        defs.iter()
+            .find(|d| d["id"] == id)
+            .unwrap_or_else(|| panic!("no property {id}"))
+    }
+
+    #[test]
+    fn schema_maps_every_supported_type_and_notes_the_rest() {
+        let mut notes = Notes::default();
+        let defs = properties(&schema(), &mut notes);
+
+        assert_eq!(
+            defs[0],
+            json!({ "id": "title", "name": "Name", "type": "title" })
+        );
+        assert_eq!(defs.len(), 13);
+        let types: Vec<(&str, &str)> = [
+            ("tg", "multiSelect"),
+            ("st", "select"),
+            ("kd", "select"),
+            ("wh", "date"),
+            ("dn", "checkbox"),
+            ("ln", "url"),
+            ("mm", "text"),
+            ("ct", "text"),
+            ("wo", "text"),
+            ("ed", "date"),
+            ("sm", "text"),
+            ("rl", "text"),
+        ]
+        .into();
+        for (id, kind) in types {
+            assert_eq!(def(&defs, id)["type"], kind, "{id}");
+        }
+        assert_eq!(
+            def(&defs, "tg")["options"],
+            json!([{ "id": "o1", "name": "linux", "color": "blue" }, { "id": "o2", "name": "docker", "color": "gray" }])
+        );
+        assert_eq!(
+            notes.0,
+            vec![
+                "property “Rel” (relation) → text",
+                "property “Sum” (formula) → text"
+            ]
+        );
+    }
+
+    #[test]
+    fn status_becomes_a_select_with_its_options() {
+        let defs = properties(&schema(), &mut Notes::default());
+        assert_eq!(
+            def(&defs, "st")["options"],
+            json!([{ "id": "s1", "name": "Todo", "color": "red" }, { "id": "s2", "name": "Done", "color": "green" }])
+        );
+    }
+
+    #[test]
+    fn row_values_by_type() {
+        let defs = properties(&schema(), &mut Notes::default());
+        let page = json!({ "properties": {
+            "Name": { "id": "title", "type": "title", "title": [text("How to "), text("tar")] },
+            "Tags": { "id": "tg", "type": "multi_select", "multi_select": [{ "id": "o2", "name": "docker" }, { "id": "o1", "name": "linux" }] },
+            "State": { "id": "st", "type": "status", "status": { "id": "s2", "name": "Done" } },
+            "Kind": { "id": "kd", "type": "select", "select": null },
+            "When": { "id": "wh", "type": "date", "date": { "start": "2026-11-30T09:00:00.000+09:00", "end": "2026-12-02", "time_zone": null } },
+            "Done": { "id": "dn", "type": "checkbox", "checkbox": true },
+            "Link": { "id": "ln", "type": "url", "url": "https://example.com" },
+            "Memo": { "id": "mm", "type": "rich_text", "rich_text": [text("a memo")] },
+            "Count": { "id": "ct", "type": "number", "number": 3.5 },
+            "Who": { "id": "wo", "type": "people", "people": [{ "id": "u1", "name": "Kim" }, { "id": "u2", "name": "Lee" }] },
+            "Edited": { "id": "ed", "type": "last_edited_time", "last_edited_time": "2026-11-29T23:10:00.000Z" },
+            "Sum": { "id": "sm", "type": "formula", "formula": { "type": "number", "number": 2 } },
+            "Rel": { "id": "rl", "type": "relation", "relation": [{ "id": "x" }] },
+        } });
+
+        let (title, values) = row(&page, &defs);
+
+        assert_eq!(title, "How to tar");
+        assert_eq!(
+            Value::Object(values),
+            json!({ "tg": ["o2", "o1"], "st": "s2", "wh": { "start": "2026-11-30", "end": "2026-12-02" }, "dn": true,
+                "ln": "https://example.com", "mm": "a memo", "ct": "3.5", "wo": "Kim, Lee", "ed": { "start": "2026-11-29" }, "sm": "2" })
+        );
+    }
+
+    #[test]
+    fn created_and_edited_times_parse_to_millis() {
+        assert_eq!(millis("1970-01-01T00:00:00.000Z"), Some(0));
+        assert_eq!(millis("2020-03-17T19:10:04.968Z"), Some(1_584_472_204_968));
+        assert_eq!(millis("2024-02-29T12:00:00Z"), Some(1_709_208_000_000));
+        assert_eq!(millis("yesterday"), None);
+    }
+
+    #[test]
+    fn table_list_board_views_with_filter_sort_group() {
+        let defs = properties(&schema(), &mut Notes::default());
+        let mut notes = Notes::default();
+        let table = view(
+            &json!({ "id": "v1", "name": "By tag", "type": "table",
+                "filter": { "and": [
+                    { "property": "Tags", "multi_select": { "contains": "linux" } },
+                    { "property": "dn", "checkbox": { "equals": false } },
+                    { "property": "When", "date": { "after": "2026-01-01T00:00:00Z" } },
+                    { "property": "Memo", "rich_text": { "is_not_empty": true } } ] },
+                "sorts": [{ "property": "When", "direction": "descending" }, { "property": "Name", "direction": "ascending" }] }),
+            &defs,
+            &mut notes,
+        )
+        .unwrap();
+
+        assert_eq!(
+            table,
+            json!({ "id": "v1", "name": "By tag", "type": "table",
+                "visible": ["title", "ct", "dn", "ed", "kd", "ln", "mm", "rl", "st", "sm", "tg", "wh", "wo"],
+                "filters": [
+                    { "propertyId": "tg", "op": "contains", "value": "o1" },
+                    { "propertyId": "dn", "op": "unchecked" },
+                    { "propertyId": "wh", "op": "after", "value": "2026-01-01" },
+                    { "propertyId": "mm", "op": "isNotEmpty" } ],
+                "sorts": [{ "propertyId": "wh", "direction": "desc" }, { "propertyId": "title", "direction": "asc" }] })
+        );
+        let single = view(&json!({ "id": "v2", "name": "L", "type": "list", "filter": { "property": "State", "status": { "equals": "Done" } } }), &defs, &mut notes).unwrap();
+        assert_eq!(
+            (single["type"].as_str(), &single["filters"]),
+            (
+                Some("list"),
+                &json!([{ "propertyId": "st", "op": "is", "value": "s2" }])
+            )
+        );
+        let board = view(&json!({ "id": "v3", "name": "B", "type": "board", "configuration": { "type": "board", "group_by": { "property": "State" } } }), &defs, &mut notes).unwrap();
+        assert_eq!(
+            (board["type"].as_str(), board["groupBy"].as_str()),
+            (Some("board"), Some("st"))
+        );
+        assert_eq!(notes, Notes::default());
+    }
+
+    #[test]
+    fn an_unsupported_view_or_filter_is_noted_not_fatal() {
+        let defs = properties(&schema(), &mut Notes::default());
+        let mut notes = Notes::default();
+
+        let calendar = view(
+            &json!({ "id": "v1", "name": "Cal", "type": "calendar" }),
+            &defs,
+            &mut notes,
+        )
+        .unwrap();
+        assert_eq!(calendar["type"], "table");
+        let or = view(&json!({ "id": "v2", "name": "Either", "type": "table", "filter": { "or": [{ "property": "Done", "checkbox": { "equals": true } }] },
+            "sorts": [{ "timestamp": "created_time", "direction": "ascending" }] }), &defs, &mut notes).unwrap();
+        assert_eq!((&or["filters"], &or["sorts"]), (&json!([]), &json!([])));
+        let odd = view(&json!({ "id": "v3", "name": "Odd", "type": "table", "filter": { "and": [
+            { "property": "Memo", "rich_text": { "starts_with": "a" } }, { "property": "Gone", "rich_text": { "contains": "a" } },
+            { "property": "Kind", "select": { "equals": "No such option" } } ] } }), &defs, &mut notes).unwrap();
+        assert_eq!(odd["filters"], json!([]));
+        // A board whose grouping is not understood still has columns: the first select.
+        let board = view(
+            &json!({ "id": "v4", "name": "B", "type": "board" }),
+            &defs,
+            &mut notes,
+        )
+        .unwrap();
+        assert_eq!(board["groupBy"], "kd");
+
+        assert_eq!(
+            notes.0,
+            vec![
+                "view “Cal”: calendar → table",
+                "view “Either”: a filter was left out",
+                "view “Either”: a sort was left out",
+                "view “Odd”: a filter was left out",
+                "view “B”: grouped by “Kind” (its grouping could not be read)"
+            ]
+        );
     }
 }
