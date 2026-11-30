@@ -35,6 +35,7 @@ export default function WorkspaceSwitcher() {
   // store
   const workspaceId = useStore((s) => s.workspaceId);
   const setWorkspace = useStore((s) => s.setWorkspace);
+  const forgetWorkspace = useStore((s) => s.forgetWorkspace);
 
   // hooks
   const { t } = useI18n();
@@ -46,6 +47,8 @@ export default function WorkspaceSwitcher() {
   const { renameWorkspace } = useWorkspaceRename();
   const { deleteWorkspace } = useWorkspaceDelete({
     onSuccess: (id) => {
+      forgetWorkspace(id);
+
       const next = workspaces.find((ws) => ws.id !== id);
 
       if (next) {
@@ -61,7 +64,8 @@ export default function WorkspaceSwitcher() {
       const digit = /^Digit([1-9])$/.exec(e.code)?.[1];
       const target = digit ? workspaces[Number(digit) - 1] : undefined;
 
-      if (e.metaKey && !e.shiftKey && !e.altKey && target) {
+      // Not while the search dialog is open: its results belong to the workspace on screen.
+      if (e.metaKey && !e.shiftKey && !e.altKey && target && !useStore.getState().search) {
         e.preventDefault();
         setWorkspace(target.id);
       }

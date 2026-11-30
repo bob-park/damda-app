@@ -8,7 +8,7 @@ pub mod store;
 
 pub use model::Workspace;
 
-use crate::domain::{pages, tags};
+use crate::domain::{pages, search, tags};
 use crate::shared::error::{AppError, AppResult};
 use rusqlite::Connection;
 use std::path::Path;
@@ -32,6 +32,21 @@ fn stored(notes: &Path, id: &str) -> AppResult<Workspace> {
         .into_iter()
         .find(|ws| ws.id == id)
         .ok_or_else(|| AppError::NotFound(format!("workspace {id}")))
+}
+
+/// `NotFound` unless the workspace is indexed.
+pub fn require(conn: &Connection, id: &str) -> AppResult<()> {
+    repository::get(conn, id)?
+        .map(|_| ())
+        .ok_or_else(|| AppError::NotFound(format!("workspace {id}")))
+}
+
+/// Removes a workspace from every index. Files are not touched.
+fn forget(conn: &Connection, id: &str) -> AppResult<()> {
+    search::drop_index(conn, id)?;
+    pages::drop_index(conn, id)?;
+    tags::drop_index(conn, id)?;
+    repository::delete(conn, id)
 }
 
 pub fn list(conn: &Connection) -> AppResult<Vec<Workspace>> {
@@ -76,7 +91,7 @@ pub fn delete(conn: &Connection, notes: &Path, id: &str) -> AppResult<()> {
     }
     // Checks the files, not the index: the files are the truth. Trashed pages count.
     store::remove_empty(notes, id)?;
-    repository::delete(conn, id)
+    forget(conn, id)
 }
 
 /// Makes the index equal to the files: the workspaces, then the pages of each.
@@ -89,7 +104,7 @@ pub fn reindex_all(conn: &Connection, notes: &Path) -> AppResult<()> {
     }
     for indexed in repository::list(conn)? {
         if !on_disk.iter().any(|ws| ws.id == indexed.id) {
-            repository::delete(conn, &indexed.id)?;
+            forget(conn, &indexed.id)?;
         }
     }
     Ok(())

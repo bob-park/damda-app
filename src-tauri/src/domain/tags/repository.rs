@@ -53,3 +53,8 @@ pub fn pages_with(conn: &Connection, tag_id: &str) -> AppResult<Vec<String>> {
     let rows = stmt.query_map([tag_id], |r| r.get(0))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
+
+pub fn delete_workspace(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM tags WHERE workspace_id = ?1", [ws_id])?;
+    Ok(())
+}

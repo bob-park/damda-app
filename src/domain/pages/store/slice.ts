@@ -97,6 +97,10 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
       update((state) => {
         state.expandedIds = [...new Set([...state.expandedIds, ...ids])];
       }, 'expand'),
+    forgetWorkspace: (id) => {
+      delete saved.layouts[id];
+      save();
+    },
     search: undefined,
     // Not persisted: `set` directly, the layout did not change.
     openSearch: (tagId) =>

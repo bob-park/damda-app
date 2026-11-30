@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { fetchLinkPreview } from '@/domain/bookmarks/apis/bookmarks';
 import { attachmentUrl, openAttachment, saveAttachment } from '@/domain/pages/apis/pages';
 import type { Page } from '@/domain/pages/apis/pages.dto';
 import { usePage, usePageContentSave, usePages } from '@/domain/pages/queries/pages';
@@ -33,6 +34,13 @@ import { damdaSlashItems } from './blocks/slashItems';
 import { codeBlock, schema } from './editorSchema';
 
 const SAVE_DELAY_MS = 1000;
+/** How long the "make it a bookmark" offer stays after a web address is pasted. */
+const BOOKMARK_OFFER_MS = 8000;
+
+interface BookmarkOffer {
+  blockId: string;
+  url: string;
+}
 const CODE_BLOCK = '[data-content-type="codeBlock"]';
 
 /** A copy button that follows the code block under the pointer. */
@@ -104,9 +112,12 @@ function CodeCopyButton({ scroller }: { scroller: RefObject<HTMLDivElement | nul
 function LoadedEditor({ page }: { page: Page }) {
   // ref
   const scrollerRef = useRef<HTMLDivElement>(null);
+  // The editor is created once; its paste handler reaches the current setter through this.
+  const offerRef = useRef<(offer: BookmarkOffer) => void>(() => undefined);
 
   // state
   const [outline, setOutline] = useState(() => buildOutline(page.content));
+  const [offer, setOffer] = useState<BookmarkOffer>();
 
   // store
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
@@ -149,6 +160,18 @@ function LoadedEditor({ page }: { page: Page }) {
         return defaultPasteHandler();
       }
 
+      // A web address pasted on its own, into an empty paragraph: paste it as a link as usual,
+      // and offer to make it a bookmark card instead.
+      const block = target.getTextCursorPosition().block;
+      const url = text.trim();
+      const isEmptyParagraph = block.type === 'paragraph' && Array.isArray(block.content) && block.content.length === 0;
+
+      if (isEmptyParagraph && /^https?:\/\/\S+$/i.test(url)) {
+        offerRef.current({ blockId: block.id, url });
+
+        return defaultPasteHandler();
+      }
+
       target.pasteMarkdown(normalizeFenceLanguages(text, codeBlock.supportedLanguages, codeBlock.defaultLanguage));
 
       return true;
@@ -161,10 +184,58 @@ function LoadedEditor({ page }: { page: Page }) {
 
   const { schedule } = useAutosave<unknown[]>((content) => savePageContent({ id: page.id, content }), SAVE_DELAY_MS);
 
+  // useEffect
+  useEffect(() => {
+    offerRef.current = setOffer;
+  }, []);
+
+  useEffect(() => {
+    // The offer goes away on its own; it must not sit over the page.
+    if (!offer) {
+      return;
+    }
+
+    const timer = setTimeout(() => setOffer(undefined), BOOKMARK_OFFER_MS);
+
+    return () => clearTimeout(timer);
+  }, [offer]);
+
   // handle
   const handleChange = () => {
     schedule(editor.document);
     setOutline(buildOutline(editor.document));
+  };
+
+  const handleMakeBookmark = () => {
+    if (!offer) {
+      return;
+    }
+
+    const { blockId, url } = offer;
+
+    setOffer(undefined);
+
+    if (!editor.getBlock(blockId)) {
+      return;
+    }
+
+    editor.updateBlock(blockId, { type: 'bookmark', props: { url } });
+    void fetchLinkPreview(url)
+      .then((preview) => {
+        if (editor.getBlock(blockId)) {
+          editor.updateBlock(blockId, {
+            type: 'bookmark',
+            props: {
+              url,
+              title: preview.title ?? '',
+              description: preview.description ?? '',
+              icon: preview.icon ?? '',
+            },
+          });
+        }
+      })
+      // Without a preview the card shows the address alone.
+      .catch(() => undefined);
   };
 
   /**
@@ -224,6 +295,7 @@ function LoadedEditor({ page }: { page: Page }) {
             editor,
             t,
             page: { id: page.id, workspaceId },
+            onError: showError,
             onPageCreated: () => {
               void queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
             },
@@ -231,7 +303,7 @@ function LoadedEditor({ page }: { page: Page }) {
         ),
         query,
       ),
-    [editor, t, page.id, workspaceId, queryClient],
+    [editor, t, page.id, workspaceId, queryClient, showError],
   );
 
   return (
@@ -254,6 +326,17 @@ function LoadedEditor({ page }: { page: Page }) {
           </BlockNoteView>
         </div>
         <CodeCopyButton scroller={scrollerRef} />
+        {offer && (
+          <div className="pointer-events-none sticky bottom-4 flex justify-center">
+            <button
+              type="button"
+              className="border-base-300 bg-card text-primary pointer-events-auto cursor-pointer rounded-xl border px-3.5 py-2 font-semibold shadow-lg select-none"
+              onClick={handleMakeBookmark}
+            >
+              {t.editor.makeBookmark}
+            </button>
+          </div>
+        )}
       </div>
       {!outlineCollapsed && <OutlinePanel items={outline} scroller={scrollerRef} onSelect={handleOutlineSelect} />}
     </div>

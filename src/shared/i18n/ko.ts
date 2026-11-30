@@ -71,6 +71,7 @@ export const ko: Dict = {
     subPage: '하위 페이지',
     bookmark: '북마크',
     bookmarkInvalid: 'http:// 또는 https://로 시작하는 웹 주소를 입력하세요.',
+    makeBookmark: '북마크로 만들기',
     bookmarkUrl: '웹 주소를 붙여넣고 Enter를 누르세요',
     copy: '복사',
     copied: '복사됨',

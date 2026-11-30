@@ -64,14 +64,18 @@ export const createBookmark = createReactBlockSpec(
         void fetchLinkPreview(next)
           .catch(() => ({ url: next, title: undefined, description: undefined, icon: undefined }))
           .then((preview) => {
-            editor.updateBlock(block, {
-              props: {
-                url: next,
-                title: preview.title ?? '',
-                description: preview.description ?? '',
-                icon: preview.icon ?? '',
-              },
-            });
+            // The block can be deleted while the preview loads; then there is nothing to fill in.
+            if (editor.getBlock(block.id)) {
+              editor.updateBlock(block, {
+                props: {
+                  url: next,
+                  title: preview.title ?? '',
+                  description: preview.description ?? '',
+                  icon: preview.icon ?? '',
+                },
+              });
+            }
+
             setIsLoading(false);
           });
       };

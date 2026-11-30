@@ -41,15 +41,8 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<Workspace>> {
     Ok(conn.query_row(&sql, [id], from_row).optional()?)
 }
 
-/// Removes the workspace row and every index row of its pages.
+/// Removes the workspace row. The rows other domains keep for it are theirs to drop.
 pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
-    conn.execute(
-        "DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE workspace_id = ?1)",
-        [id],
-    )?;
-    conn.execute("DELETE FROM tags WHERE workspace_id = ?1", [id])?;
-    conn.execute("DELETE FROM page_text WHERE workspace_id = ?1", [id])?;
-    conn.execute("DELETE FROM pages WHERE workspace_id = ?1", [id])?;
     conn.execute("DELETE FROM workspaces WHERE id = ?1", [id])?;
     Ok(())
 }

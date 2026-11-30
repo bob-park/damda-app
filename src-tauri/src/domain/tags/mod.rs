@@ -138,6 +138,11 @@ pub fn set_page_tags(
     pages::set_tags(conn, notes, page_id, tags, true)
 }
 
+/// Forgets the tag index of a workspace (its `tags.json` is not touched).
+pub fn drop_index(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    repository::delete_workspace(conn, ws_id)
+}
+
 /// Makes the tag index of one workspace equal to its `tags.json`. A file that cannot be read
 /// (half-synced, hand-edited, from a version we do not understand) is left alone with a
 /// warning and the index keeps what it had: tags must never keep the notes from opening.

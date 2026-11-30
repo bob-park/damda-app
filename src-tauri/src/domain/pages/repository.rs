@@ -167,3 +167,13 @@ pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
     conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
     Ok(())
 }
+
+/// Removes the index rows of every page of a workspace, with their tag links.
+pub fn delete_workspace(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    conn.execute(
+        "DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE workspace_id = ?1)",
+        [ws_id],
+    )?;
+    conn.execute("DELETE FROM pages WHERE workspace_id = ?1", [ws_id])?;
+    Ok(())
+}

@@ -70,6 +70,7 @@ export const en = {
     subPage: 'Subpage',
     bookmark: 'Bookmark',
     bookmarkInvalid: 'Enter a web address that starts with http:// or https://.',
+    makeBookmark: 'Make it a bookmark',
     bookmarkUrl: 'Paste a web address and press Enter',
     copy: 'Copy',
     copied: 'Copied',

@@ -38,6 +38,7 @@ export default function PageTitle({ page, onEnter, onPickTag }: PageTitleProps) 
   // state
   const [title, setTitle] = useState(page.title);
   const [iconDraft, setIconDraft] = useState<string>();
+  const [failedCover, setFailedCover] = useState<string>();
 
   // store
   const showError = useStore((s) => s.showError);
@@ -102,7 +103,15 @@ export default function PageTitle({ page, onEnter, onPickTag }: PageTitleProps) 
           e.target.value = '';
         }}
       />
-      {coverUrl && <img src={coverUrl} alt="" className="h-[180px] w-full rounded-xl object-cover" />}
+      {coverUrl && failedCover !== coverUrl && (
+        // A cover whose file is missing (not synced yet, or removed) simply does not show.
+        <img
+          src={coverUrl}
+          alt=""
+          className="h-[180px] w-full rounded-xl object-cover"
+          onError={() => setFailedCover(coverUrl)}
+        />
+      )}
       <div className="flex items-end gap-1">
         {iconDraft === undefined ? (
           <button

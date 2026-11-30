@@ -100,6 +100,16 @@ pub fn index_page(conn: &Connection, ws_id: &str, page: &Page) -> AppResult<()> 
     repository::put(conn, ws_id, &page.id, Some((&page.title, &body)))
 }
 
+/// Drops the rows of pages that are no longer indexed at all.
+pub fn prune(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    repository::prune(conn, ws_id)
+}
+
+/// Forgets the text of every page of a workspace.
+pub fn drop_index(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    repository::remove_workspace(conn, ws_id)
+}
+
 pub fn remove_page(conn: &Connection, ws_id: &str, page_id: &str) -> AppResult<()> {
     repository::put(conn, ws_id, page_id, None)
 }

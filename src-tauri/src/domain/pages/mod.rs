@@ -75,13 +75,18 @@ pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize>
     }
     let keep: HashSet<&str> = pages.iter().map(|p| p.id.as_str()).collect();
     repository::delete_missing(&tx, ws_id, &keep)?;
-    search::repository::prune(&tx, ws_id)?;
+    search::prune(&tx, ws_id)?;
     tx.commit()?;
     Ok(pages.len())
 }
 
 pub fn list(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
     repository::list(conn, ws_id)
+}
+
+/// Forgets every index row of a workspace's pages (the files are not touched).
+pub fn drop_index(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    repository::delete_workspace(conn, ws_id)
 }
 
 pub fn get(conn: &Connection, notes: &Path, id: &str) -> AppResult<Page> {
@@ -94,9 +99,15 @@ fn require_parent(conn: &Connection, ws_id: &str, parent_id: Option<&str>) -> Ap
     let Some(pid) = parent_id else {
         return Ok(());
     };
-    if meta_of(conn, pid)?.workspace_id != ws_id {
+    let parent = meta_of(conn, pid)?;
+    if parent.workspace_id != ws_id {
         return Err(AppError::InvalidInput(
             "the parent page is in another workspace".into(),
+        ));
+    }
+    if parent.trashed_at.is_some() {
+        return Err(AppError::InvalidInput(
+            "the parent page is in the trash".into(),
         ));
     }
     Ok(())
@@ -109,9 +120,7 @@ pub fn create(
     ws_id: &str,
     parent_id: Option<&str>,
 ) -> AppResult<Page> {
-    if workspaces::repository::get(conn, ws_id)?.is_none() {
-        return Err(AppError::NotFound(format!("workspace {ws_id}")));
-    }
+    workspaces::require(conn, ws_id)?;
     require_parent(conn, ws_id, parent_id)?;
     let root = workspaces::store::dir_of(notes, ws_id)?;
     let last = repository::siblings(conn, ws_id, parent_id)?
@@ -252,12 +261,19 @@ pub fn trash(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>
         return Ok(Vec::new());
     }
     let at = now();
-    let mut moved = Vec::new();
+    let mut moved: Vec<String> = Vec::new();
     for page in repository::subtree(conn, id)? {
-        if page.trashed_at.is_none() {
-            rewrite(conn, &root, &ws_id, &page.id, |p| p.trashed_at = Some(at))?;
-            moved.push(page.id);
+        if page.trashed_at.is_some() {
+            continue;
         }
+        if let Err(e) = rewrite(conn, &root, &ws_id, &page.id, |p| p.trashed_at = Some(at)) {
+            // All or nothing: a subtree half in the trash would come back only in part later.
+            for done in &moved {
+                let _ = rewrite(conn, &root, &ws_id, done, |p| p.trashed_at = None);
+            }
+            return Err(e);
+        }
+        moved.push(page.id);
     }
     Ok(moved)
 }
@@ -1000,5 +1016,48 @@ mod tests {
 
     fn file_exists(notes: &Path, id: &str) -> bool {
         file(notes, id).exists()
+    }
+
+    #[test]
+    fn a_trashed_page_cannot_become_a_parent() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let gone = create(&conn, dir.path(), &w, None).unwrap().id;
+        let other = create(&conn, dir.path(), &w, None).unwrap().id;
+        trash(&conn, dir.path(), &gone).unwrap();
+
+        assert!(matches!(
+            create(&conn, dir.path(), &w, Some(&gone)),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            move_to(&conn, dir.path(), &other, Some(&gone), None),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert_eq!(get(&conn, dir.path(), &other).unwrap().parent_id, None);
+    }
+
+    #[test]
+    fn a_trash_that_fails_part_way_leaves_nothing_in_the_trash() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        let b = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        let c = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        let d = create(&conn, dir.path(), &w, Some(&b)).unwrap().id;
+        // One page of the subtree cannot be read.
+        let saved = fs::read(file(dir.path(), &c)).unwrap();
+        fs::remove_file(file(dir.path(), &c)).unwrap();
+
+        assert!(trash(&conn, dir.path(), &a).is_err());
+        for id in [&a, &b, &d] {
+            assert_eq!(get(&conn, dir.path(), id).unwrap().trashed_at, None, "{id}");
+        }
+        assert!(list_trash(&conn, &w).unwrap().is_empty());
+
+        // Once the file is back, the whole subtree goes and comes back together.
+        fs::write(file(dir.path(), &c), saved).unwrap();
+        assert_eq!(trash(&conn, dir.path(), &a).unwrap().len(), 4);
+        assert_eq!(restore(&conn, dir.path(), &a).unwrap().len(), 4);
     }
 }

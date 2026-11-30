@@ -7,6 +7,8 @@ export interface PagesState {
   workspaceId?: string;
   /** Stores the current tabs under the old workspace and shows the new one's. */
   setWorkspace: (id: string) => void;
+  /** Drops the remembered tabs of a workspace that was deleted. */
+  forgetWorkspace: (id: string) => void;
   /** Open page ids, left to right. */
   tabs: string[];
   activeTabId?: string;

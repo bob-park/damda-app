@@ -1,5 +1,6 @@
 //! Opens links from notes in the Mac's default browser or mail app.
 
+use crate::shared::error::{AppError, AppResult};
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
@@ -14,13 +15,15 @@ pub fn is_external_url(url: &str) -> bool {
 }
 
 #[tauri::command]
-pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+pub fn open_external(app: AppHandle, url: String) -> AppResult<()> {
     if !is_external_url(&url) {
-        return Err(format!("refusing to open {url}"));
+        return Err(AppError::InvalidInput(format!(
+            "not a web or mail link: {url}"
+        )));
     }
     app.opener()
         .open_url(url, None::<&str>)
-        .map_err(|e| e.to_string())
+        .map_err(|e| AppError::Io(std::io::Error::other(e.to_string())))
 }
 
 #[cfg(test)]

@@ -36,6 +36,11 @@ pub fn prune(conn: &Connection, ws_id: &str) -> AppResult<()> {
     Ok(())
 }
 
+pub fn remove_workspace(conn: &Connection, ws_id: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM page_text WHERE workspace_id = ?1", [ws_id])?;
+    Ok(())
+}
+
 /// `AND page_id IN (pages carrying every one of the tags)`, with its parameters appended.
 fn tag_clause(tag_ids: &[String], args: &mut Vec<String>) -> String {
     if tag_ids.is_empty() {

@@ -1,5 +1,6 @@
 import { createPage } from '@/domain/pages/apis/pages';
 import type { DamdaEditor } from '@/domain/pages/components/editorSchema';
+import type { AppError } from '@/shared/api/common.dto';
 import Icon from '@/shared/components/icon/Icon';
 import type { Dict } from '@/shared/i18n';
 
@@ -13,10 +14,18 @@ interface SlashContext {
   page: { id: string; workspaceId: string };
   /** A subpage was created; the caller refreshes the page list. */
   onPageCreated: () => void;
+  /** Something a slash item started failed. */
+  onError: (error: AppError) => void;
 }
 
 /** Slash-menu entries for the blocks this app adds to BlockNote's own. */
-export function damdaSlashItems({ editor, t, page, onPageCreated }: SlashContext): DefaultReactSuggestionItem[] {
+export function damdaSlashItems({
+  editor,
+  t,
+  page,
+  onPageCreated,
+  onError,
+}: SlashContext): DefaultReactSuggestionItem[] {
   const group = t.editor.blocksGroup;
 
   return [
@@ -40,10 +49,12 @@ export function damdaSlashItems({ editor, t, page, onPageCreated }: SlashContext
       group,
       icon: <Icon name="page" size={18} />,
       onItemClick: () => {
-        void createPage({ workspaceId: page.workspaceId, parentId: page.id }).then((child) => {
-          insertOrUpdateBlockForSlashMenu(editor, { type: 'subPage', props: { pageId: child.id } });
-          onPageCreated();
-        });
+        void createPage({ workspaceId: page.workspaceId, parentId: page.id })
+          .then((child) => {
+            insertOrUpdateBlockForSlashMenu(editor, { type: 'subPage', props: { pageId: child.id } });
+            onPageCreated();
+          })
+          .catch(onError);
       },
     },
     {
