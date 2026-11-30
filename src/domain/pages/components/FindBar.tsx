@@ -9,7 +9,7 @@ import type { DamdaEditor } from './editorSchema';
 import { type FindInfo, closeFind, getFindInfo, setFindQuery, stepFind } from './findExtension';
 
 const BUTTON =
-  'text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default disabled:opacity-40';
+  'text-muted enabled:hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default disabled:opacity-40';
 
 interface FindBarProps {
   editor: DamdaEditor;
@@ -90,7 +90,7 @@ export default function FindBar({ editor, focusTick, onClose }: FindBarProps) {
         aria-label={t.editor.find}
         placeholder={t.editor.find}
         maxLength={200}
-        className="placeholder:text-muted min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 select-text"
+        className="placeholder:text-muted min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 -outline-offset-2 select-text"
         value={query}
         onChange={(e) => handleQuery(e.target.value)}
         onKeyDown={handleInputKeyDown}

@@ -118,10 +118,10 @@ function send(editor: DamdaEditor, meta: FindMeta) {
   view.dispatch(view.state.tr.setMeta(findKey, meta).setMeta('addToHistory', false));
 }
 
-function reveal(editor: DamdaEditor) {
+function reveal(editor: DamdaEditor, smooth: boolean) {
   editor.domElement?.querySelector('.find-current')?.scrollIntoView({
     block: 'center',
-    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    behavior: smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto',
   });
 }
 
@@ -133,12 +133,13 @@ export function getFindInfo(editor: DamdaEditor): FindInfo {
 
 export function setFindQuery(editor: DamdaEditor, query: string) {
   send(editor, { query });
-  reveal(editor);
+  // At once: a smooth scroll would restart on every keystroke.
+  reveal(editor, false);
 }
 
 export function stepFind(editor: DamdaEditor, delta: 1 | -1) {
   send(editor, { step: delta });
-  reveal(editor);
+  reveal(editor, true);
 }
 
 /** Clears the highlights and leaves the selection on the match the bar was on. */

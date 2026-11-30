@@ -95,7 +95,7 @@ export const en = {
     findPrevious: 'Previous match',
     findNext: 'Next match',
     findClose: 'Close find',
-    findNone: 'No results',
+    findNone: 'No matches',
   },
   outline: {
     resize: 'Resize the outline (double-click to reset)',

@@ -287,6 +287,15 @@
   color: var(--color-warning-content) !important;
 }
 
+/* An outline as well: the fills alone are too close to the page, and to each other, in light. */
+.damda-editor .find-match {
+  box-shadow: 0 0 0 1px var(--tag-yellow-fg);
+}
+
+.damda-editor .find-current {
+  box-shadow: 0 0 0 2px var(--color-base-content);
+}
+
 /*
  * The language of a code block (top left). BlockNote hides this picker until the block is
  * hovered and then shows it half-transparent, so nobody finds it: here it is always a visible
