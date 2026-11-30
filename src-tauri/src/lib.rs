@@ -23,6 +23,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
         .manage(app::updater::UpdateState::default())
         .setup(|app| {
             // ponytail: a DB open failure aborts setup; add an error dialog (tauri-plugin-dialog,
@@ -81,6 +82,9 @@ pub fn run() {
             pages::commands::restore_page,
             pages::commands::list_trash,
             pages::commands::purge_page,
+            pages::commands::save_attachment,
+            pages::commands::attachment_path,
+            pages::commands::open_attachment,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

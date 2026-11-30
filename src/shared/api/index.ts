@@ -1,6 +1,6 @@
 import type { AppError } from '@/shared/api/common.dto';
 
-import { type InvokeArgs, invoke } from '@tauri-apps/api/core';
+import { type InvokeArgs, type InvokeOptions, invoke } from '@tauri-apps/api/core';
 
 function toAppError(e: unknown): AppError {
   if (e && typeof e === 'object' && 'code' in e && 'message' in e) {
@@ -11,9 +11,9 @@ function toAppError(e: unknown): AppError {
 }
 
 /** The only place that calls Tauri `invoke`. Rejects with `AppError`. */
-export default async function call<T>(cmd: string, args?: InvokeArgs): Promise<T> {
+export default async function call<T>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   try {
-    return await invoke<T>(cmd, args);
+    return await invoke<T>(cmd, args, options);
   } catch (e) {
     throw toAppError(e);
   }

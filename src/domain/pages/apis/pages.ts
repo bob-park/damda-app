@@ -1,6 +1,8 @@
 import type { Page, PageMeta } from '@/domain/pages/apis/pages.dto';
 import call from '@/shared/api';
 
+import { convertFileSrc } from '@tauri-apps/api/core';
+
 export async function listPages(workspaceId: string) {
   return call<PageMeta[]>('list_pages', { workspaceId });
 }
@@ -46,4 +48,21 @@ export async function listTrash(workspaceId: string) {
 /** Deletes a trashed page and its subpages for good. */
 export async function purgePage(id: string) {
   return call<string[]>('purge_page', { id });
+}
+
+/** Stores a file for the page and returns the stored file name. The bytes go as the raw body. */
+export async function saveAttachment(pageId: string, file: File) {
+  return call<string>('save_attachment', new Uint8Array(await file.arrayBuffer()), {
+    headers: { 'x-page-id': pageId, 'x-file-name': encodeURIComponent(file.name) },
+  });
+}
+
+/** A URL the webview can load the attachment from (asset protocol). */
+export async function attachmentUrl({ pageId, file }: { pageId: string; file: string }) {
+  return convertFileSrc(await call<string>('attachment_path', { pageId, file }));
+}
+
+/** Opens the attachment in the Mac's default app for it. */
+export async function openAttachment({ pageId, file }: { pageId: string; file: string }) {
+  return call<void>('open_attachment', { pageId, file });
 }

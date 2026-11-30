@@ -2,8 +2,10 @@
 
 use super::{Page, PageMeta};
 use crate::app::state::AppState;
-use crate::shared::error::AppResult;
-use tauri::State;
+use crate::shared::error::{AppError, AppResult};
+use tauri::ipc::{InvokeBody, Request};
+use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
 pub fn list_pages(state: State<AppState>, workspace_id: String) -> AppResult<Vec<PageMeta>> {
@@ -91,4 +93,56 @@ pub fn list_trash(state: State<AppState>, workspace_id: String) -> AppResult<Vec
 #[tauri::command]
 pub fn purge_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
     super::purge(&state.db.lock().unwrap(), &state.notes_dir, &id)
+}
+
+/// The file is the raw request body (no JSON round trip for megabytes of image); the page id
+/// and the original file name travel in headers.
+#[tauri::command]
+pub fn save_attachment(state: State<AppState>, request: Request<'_>) -> AppResult<String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(AppError::InvalidInput(
+            "the file must be sent as raw bytes".into(),
+        ));
+    };
+    let header = |name: &str| {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+    };
+    super::save_attachment(
+        &state.db.lock().unwrap(),
+        &state.notes_dir,
+        header("x-page-id"),
+        header("x-file-name"),
+        bytes,
+    )
+}
+
+/// Absolute path of an attachment, for the webview's asset protocol.
+#[tauri::command]
+pub fn attachment_path(state: State<AppState>, page_id: String, file: String) -> AppResult<String> {
+    let path =
+        super::attachment_path(&state.db.lock().unwrap(), &state.notes_dir, &page_id, &file)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Opens an attachment in the Mac's default app for it. Only files inside the page's own
+/// attachment folder can be named, so the webview cannot open arbitrary paths.
+#[tauri::command]
+pub fn open_attachment(
+    app: AppHandle,
+    state: State<AppState>,
+    page_id: String,
+    file: String,
+) -> AppResult<()> {
+    let path =
+        super::attachment_path(&state.db.lock().unwrap(), &state.notes_dir, &page_id, &file)?;
+    if !path.is_file() {
+        return Err(AppError::NotFound(format!("attachment {file}")));
+    }
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| AppError::Io(std::io::Error::other(e.to_string())))
 }

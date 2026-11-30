@@ -1,11 +1,13 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 
+import { attachmentUrl, openAttachment, saveAttachment } from '@/domain/pages/apis/pages';
 import type { Page } from '@/domain/pages/apis/pages.dto';
 import { usePage, usePageContentSave } from '@/domain/pages/queries/pages';
 import useAutosave from '@/shared/hooks/useAutosave';
 import useResolvedTheme from '@/shared/hooks/useResolvedTheme';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
+import { parseRef, toRef } from '@/utils/attachmentRef';
 import { normalizeFenceLanguages } from '@/utils/markdownFences';
 import { buildOutline } from '@/utils/outline';
 
@@ -103,6 +105,7 @@ function LoadedEditor({ page }: { page: Page }) {
 
   // store
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
+  const showError = useStore((s) => s.showError);
 
   // hooks
   const { locale } = useI18n();
@@ -116,6 +119,15 @@ function LoadedEditor({ page }: { page: Page }) {
     dropCursor: multiColumnDropCursor,
     dictionary: { ...locales[locale], multi_column: multiColumnLocales[locale] },
     initialContent: page.content.length > 0 ? (page.content as PartialBlock[]) : undefined,
+    // Files live beside the page; content keeps a relative reference, resolved when shown.
+    uploadFile: async (file) => toRef(page.id, await saveAttachment(page.id, file)),
+    resolveFileUrl: async (url) => {
+      const ref = parseRef(url);
+
+      // A reference whose file is missing resolves to itself: the block shows its broken
+      // state and the page still opens.
+      return ref ? attachmentUrl(ref).catch(() => url) : url;
+    },
     // Plain text is read as markdown (headings, lists, fenced code), except inside a code block.
     // Fence languages are mapped first: BlockNote throws on an alias such as `bash` or an
     // unknown language, and the paste would be lost.
@@ -145,6 +157,18 @@ function LoadedEditor({ page }: { page: Page }) {
     setOutline(buildOutline(editor.document));
   };
 
+  /** Double-clicking a file block opens the file in its default app. */
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    const target = e.target instanceof Element ? e.target : undefined;
+    const blockId = target?.closest('[data-content-type="file"]')?.closest('[data-id]')?.getAttribute('data-id');
+    const block = blockId ? editor.getBlock(blockId) : undefined;
+    const ref = block?.type === 'file' ? parseRef(block.props.url) : undefined;
+
+    if (ref) {
+      void openAttachment(ref).catch(showError);
+    }
+  };
+
   const handleOutlineSelect = (id: string) => {
     editor.setTextCursorPosition(id, 'start');
     editor.focus();
@@ -167,7 +191,7 @@ function LoadedEditor({ page }: { page: Page }) {
   return (
     <div className="flex min-w-0 flex-1">
       <div ref={scrollerRef} className="relative min-w-0 flex-1 overflow-y-auto select-text">
-        <div className="mx-auto w-full max-w-[860px] px-2 py-10">
+        <div className="mx-auto w-full max-w-[860px] px-2 py-10" onDoubleClick={handleDoubleClick}>
           <PageTitle page={page} onEnter={() => editor.focus()} />
           <BlockNoteView
             editor={editor}

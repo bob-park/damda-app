@@ -39,7 +39,15 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$APPDATA/notes/**/attachments/**"
+          ]
+        }
+      }
     }
   },
   "bundle": {

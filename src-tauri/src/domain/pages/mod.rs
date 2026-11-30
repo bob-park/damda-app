@@ -4,6 +4,7 @@
 //! leaves the truth intact and `reindex` repairs the rest. Callers address a page by id;
 //! which workspace folder holds it comes from the index.
 
+pub mod attachments;
 pub mod commands;
 pub mod model;
 pub mod repository;
@@ -290,6 +291,29 @@ pub fn list_trash(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
     repository::list_trash(conn, ws_id)
 }
 
+/// Stores an uploaded file for page `id` and returns the stored file name.
+pub fn save_attachment(
+    conn: &Connection,
+    notes: &Path,
+    id: &str,
+    name: &str,
+    bytes: &[u8],
+) -> AppResult<String> {
+    let (_, root) = locate(conn, notes, id)?;
+    attachments::save(&root, id, name, bytes)
+}
+
+/// The absolute path of one of page `id`'s attachments (which may not exist on disk).
+pub fn attachment_path(
+    conn: &Connection,
+    notes: &Path,
+    id: &str,
+    file: &str,
+) -> AppResult<PathBuf> {
+    let (_, root) = locate(conn, notes, id)?;
+    attachments::path(&root, id, file)
+}
+
 /// Deletes a trashed page and everything below it for good: page files, their attachment
 /// folders, index rows. The only place notes are removed from disk. Returns the deleted ids.
 pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>> {
@@ -303,9 +327,7 @@ pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>
     for page in repository::subtree(conn, id)? {
         store::remove(&root, &page.id)?;
         // The page is already gone; a leftover attachment folder is only wasted space.
-        if let Err(e) = std::fs::remove_dir_all(root.join("attachments").join(&page.id))
-            && e.kind() != std::io::ErrorKind::NotFound
-        {
+        if let Err(e) = attachments::remove_all(&root, &page.id) {
             log::warn!("could not remove the attachments of {}: {e}", page.id);
         }
         repository::delete(conn, &page.id)?;
