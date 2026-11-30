@@ -54,7 +54,7 @@ fn mutate(
     change: impl FnOnce(&mut Page),
 ) -> AppResult<PageMeta> {
     let (ws_id, root) = locate(conn, notes, id)?;
-    let mut page = store::read(&root, id)?;
+    let mut page = store::read_for_update(&root, id, now() as u64)?;
     change(&mut page);
     page.updated_at = now();
     store::write(&root, &page)?;
@@ -74,7 +74,10 @@ pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize>
         repository::upsert(&tx, &page.meta(ws_id))?;
         search::index_page(&tx, ws_id, page)?;
     }
-    let keep: HashSet<&str> = pages.iter().map(|p| p.id.as_str()).collect();
+    // By file name, not by what parsed: a page whose file is half-synced right now is still a
+    // page, and its row must outlive this pass.
+    let on_disk = store::ids_on_disk(&root)?;
+    let keep: HashSet<&str> = on_disk.iter().map(String::as_str).collect();
     repository::delete_missing(&tx, ws_id, &keep)?;
     search::prune(&tx, ws_id)?;
     tx.commit()?;
@@ -285,8 +288,20 @@ pub fn save_content(
     }
     // This replaces the whole text. If another Mac changed the page and the editor never
     // showed that, its version is kept as a conflict instead of vanishing under this save.
-    let ws_id = meta_of(conn, id)?.workspace_id;
-    tracker::with(|t| t.guard_overwrite(&ws_id, id, now() as u64));
+    let ws_id = match meta_of(conn, id) {
+        Ok(meta) => meta.workspace_id,
+        // Removed on another Mac while this text was still unsaved here: the page comes back
+        // from its backup and takes the save. Typing is never dropped for a delete elsewhere.
+        Err(AppError::NotFound(_)) => {
+            let Some(ws_id) = tracker::with(|t| t.revive(id, now() as u64)).flatten() else {
+                return Err(AppError::NotFound(format!("page {id}")));
+            };
+            reindex(conn, notes, &ws_id)?;
+            ws_id
+        }
+        Err(e) => return Err(e),
+    };
+    tracker::with(|t| t.guard_overwrite(&ws_id, id, now() as u64)).transpose()?;
     mutate(conn, notes, id, |p| p.content = content)
 }
 
@@ -336,7 +351,7 @@ pub fn move_to(
                 // first, so the order is right after each write, even if a later one fails.
                 let base = siblings.last().map_or(0.0, |s| s.position).ceil();
                 for (n, sibling) in siblings.iter().enumerate().rev() {
-                    let mut page = store::read(&root, &sibling.id)?;
+                    let mut page = store::read_for_update(&root, &sibling.id, now() as u64)?;
                     page.position = base + if n < i { n + 1 } else { n + 2 } as f64;
                     store::write(&root, &page)?;
                     repository::upsert(conn, &page.meta(&ws_id))?;
@@ -361,7 +376,7 @@ fn rewrite(
     id: &str,
     change: impl FnOnce(&mut Page),
 ) -> AppResult<()> {
-    let mut page = store::read(root, id)?;
+    let mut page = store::read_for_update(root, id, now() as u64)?;
     change(&mut page);
     store::write(root, &page)?;
     repository::upsert(conn, &page.meta(ws_id))?;
@@ -785,6 +800,18 @@ mod tests {
             assert!(path.exists(), "{path:?} was removed");
         }
         assert_eq!(fs::read(&corrupt).unwrap(), b"{\"id\":");
+    }
+
+    #[test]
+    fn reindex_keeps_the_row_of_a_page_whose_file_does_not_parse() {
+        let (conn, dir) = setup();
+        let page = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        // Half-synced by iCloud: the page is still there, just not readable right now.
+        fs::write(file(dir.path(), &page.id), "{\"id\":").unwrap();
+
+        reindex(&conn, dir.path(), &ws(dir.path())).unwrap();
+
+        assert_eq!(children(&conn, None), vec![page.id]);
     }
 
     #[test]

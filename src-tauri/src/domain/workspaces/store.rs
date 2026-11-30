@@ -140,6 +140,7 @@ pub fn read_all(notes_dir: &Path) -> AppResult<Vec<Workspace>> {
 /// Creates the workspace folder (with `pages/`) if needed and writes `workspace.json` atomically.
 pub fn write(notes_dir: &Path, ws: &Workspace) -> AppResult<()> {
     let dir = dir_of(notes_dir, &ws.id)?;
+    crate::domain::storage::tracker::refuse_if_away(&dir)?;
     fs::create_dir_all(dir.join("pages"))?;
     let bytes = serde_json::to_vec_pretty(ws).map_err(io::Error::from)?;
     write_atomic(&dir.join("workspace.json"), &bytes)?;

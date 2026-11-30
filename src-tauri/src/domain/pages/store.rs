@@ -21,6 +21,7 @@ fn page_path(root: &Path, id: &str) -> AppResult<PathBuf> {
 
 /// Creates `root` and `pages/` when absent. `root` is one workspace's folder.
 pub fn init(root: &Path) -> AppResult<()> {
+    tracker::refuse_if_away(root)?;
     fs::create_dir_all(pages_dir(root))?;
     Ok(())
 }
@@ -32,6 +33,10 @@ pub fn write(root: &Path, page: &Page) -> AppResult<()> {
     let tmp = path.with_extension("json.tmp");
     // Pretty-printed so iCloud conflict copies can be diffed by a person.
     let bytes = serde_json::to_vec_pretty(page).map_err(io::Error::from)?;
+    // Behind a save that is still parked, so the replay cannot put older text over this one.
+    if tracker::waiting(&path) && tracker::park(&path, &bytes) {
+        return Ok(());
+    }
     let written = fs::File::create(&tmp).and_then(|mut file| {
         file.write_all(&bytes)?;
         file.sync_all()?;
@@ -44,6 +49,29 @@ pub fn write(root: &Path, page: &Page) -> AppResult<()> {
         Err(e) => return Err(e.into()),
     }
     Ok(())
+}
+
+/// `read` for a change that will be written back. See `Tracker::noticed`.
+pub fn read_for_update(root: &Path, id: &str, now_ms: u64) -> AppResult<Page> {
+    let path = page_path(root, id)?;
+    tracker::with(|t| t.noticed(&path, now_ms));
+    read(root, id)
+}
+
+/// The ids of every `<uuid>.json` in the folder, readable or not.
+pub fn ids_on_disk(root: &Path) -> AppResult<Vec<String>> {
+    let mut ids = Vec::new();
+    for entry in fs::read_dir(pages_dir(root))? {
+        let name = entry?.file_name();
+        if let Some(id) = name
+            .to_string_lossy()
+            .strip_suffix(".json")
+            .filter(|id| is_valid_id(id))
+        {
+            ids.push(id.to_owned());
+        }
+    }
+    Ok(ids)
 }
 
 pub fn read(root: &Path, id: &str) -> AppResult<Page> {

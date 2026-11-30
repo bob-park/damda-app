@@ -88,8 +88,8 @@ pub fn restore_version(
 }
 
 /// Drops a conflict copy: the page stays as it is.
-pub fn discard_conflict(ws_id: &str, page_id: &str, at: u64) -> AppResult<()> {
-    tracker::with(|t| t.discard_conflict(ws_id, page_id, at))
+pub fn discard_conflict(ws_id: &str, page_id: &str, at: u64, now_ms: u64) -> AppResult<()> {
+    tracker::with(|t| t.discard_conflict(ws_id, page_id, at, now_ms))
         .ok_or_else(|| AppError::InvalidInput("the notes are not in iCloud".into()))??;
     Ok(())
 }
@@ -163,6 +163,7 @@ mod tests {
         let notes = data.join("notes");
         let ws = workspaces::list(&conn).unwrap()[0].id.clone();
         let page = pages::create(&conn, &notes, &ws, None).unwrap();
+        let other = pages::create(&conn, &notes, &ws, None).unwrap();
         tracker::activate(tracker::Tracker::start(&notes, &data.join("sync"), 1));
         let text = |s: &str| serde_json::json!([{ "type": "paragraph", "content": s }]);
         pages::save_content(&conn, &notes, &page.id, text("online")).unwrap();
@@ -177,9 +178,16 @@ mod tests {
             ("Typed offline", &text("offline"))
         );
         // A page nobody touched while away can still be read, from the last known copy.
+        assert_eq!(pages::get(&conn, &notes, &other.id).unwrap().id, other.id);
+        // Nothing may create a plain folder where iCloud Drive belongs: that would read as
+        // "the folder is back, and it is empty".
+        assert!(workspaces::create(&conn, &notes, "Made offline").is_err());
+        assert!(pages::save_attachment(&conn, &notes, &page.id, "a.png", &[1, 2, 3]).is_err());
         assert!(!notes.exists());
 
         std::fs::rename(&aside, &notes).unwrap();
+        // Typed in the seconds before the next scan: it must not be undone by the replay.
+        pages::save_content(&conn, &notes, &page.id, text("offline, then more")).unwrap();
         let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
         assert!(tracker::with(|t| t.scan(later, 2)).unwrap().is_empty());
         let file = std::fs::read_to_string(
@@ -192,6 +200,23 @@ mod tests {
         .unwrap();
         assert!(file.contains("Typed offline") && file.contains("offline"));
         assert_eq!(tracker::with(|t| t.problems()), Some(0));
+        assert!(file.contains("offline, then more"));
         assert!(versions(tracker::Kind::Conflict).is_empty());
+
+        // Another Mac deletes the page while this one still has unsaved typing.
+        let path = notes
+            .join("workspaces")
+            .join(&ws)
+            .join("pages")
+            .join(format!("{}.json", page.id));
+        std::fs::remove_file(&path).unwrap();
+        assert!(!tracker::with(|t| t.scan(later, 3)).unwrap().is_empty());
+        workspaces::reindex_all(&conn, &notes).unwrap();
+        pages::save_content(&conn, &notes, &page.id, text("typed as it vanished")).unwrap();
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("typed as it vanished")
+        );
     }
 }

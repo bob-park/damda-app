@@ -51,6 +51,7 @@ fn safe_ext(name: &str) -> String {
 pub fn save(ws_dir: &Path, page_id: &str, name: &str, bytes: &[u8]) -> AppResult<String> {
     check_size(bytes.len())?;
     let dir = page_dir(ws_dir, page_id)?;
+    crate::domain::storage::tracker::refuse_if_away(&dir)?;
     fs::create_dir_all(&dir)?;
     let file = format!("{}.{}", uuid::Uuid::new_v4().hyphenated(), safe_ext(name));
     // Written under a temp name first, so a reader never sees half a file.

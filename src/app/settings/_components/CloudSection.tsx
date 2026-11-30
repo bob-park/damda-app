@@ -34,12 +34,26 @@ export default function CloudSection() {
   }
 
   const away = status.availability !== 'available';
-  const when = (version: PageVersion) => new Date(version.at).toLocaleString(locale);
+  const when = (version: PageVersion) =>
+    new Date(version.at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const name = (version: PageVersion) => version.title || t.pages.untitled;
   const state = status.mode === 'local' ? t.cloud.local : away ? t.cloud.away : t.cloud.icloud;
 
   return (
     <>
+      {/* First, so the row below stays the last child (no divider under it) when it is alone. */}
+      <ConfirmDialog
+        open={confirming}
+        tone="primary"
+        title={t.cloud.confirmTitle}
+        body={t.cloud.confirmBody}
+        confirmLabel={t.cloud.move}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          moveToIcloud();
+        }}
+      />
       <SettingRow label={state} hint={status.path}>
         {status.mode === 'local' && !away && (
           <Button disabled={isLoading} onClick={() => setConfirming(true)}>
@@ -85,7 +99,7 @@ export default function CloudSection() {
           </h3>
           <p className="text-muted mt-0.5 text-[11px]">{t.cloud.backupsHint}</p>
           <ul>
-            {backups.slice(0, 20).map((version) => (
+            {backups.map((version) => (
               <li key={`${version.pageId}-${version.at}`} className="flex items-center gap-2 py-1.5">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate" title={name(version)}>
@@ -105,18 +119,6 @@ export default function CloudSection() {
           </ul>
         </section>
       )}
-      <ConfirmDialog
-        open={confirming}
-        tone="primary"
-        title={t.cloud.confirmTitle}
-        body={t.cloud.confirmBody}
-        confirmLabel={t.cloud.move}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          moveToIcloud();
-        }}
-      />
     </>
   );
 }

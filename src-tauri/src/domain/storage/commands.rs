@@ -114,7 +114,7 @@ pub fn discard_conflict(
     page_id: String,
     at: u64,
 ) -> AppResult<()> {
-    super::discard_conflict(&workspace_id, &page_id, at)?;
+    super::discard_conflict(&workspace_id, &page_id, at, now_ms())?;
     let _ = app.emit(STORAGE_CHANGED, ());
     Ok(())
 }

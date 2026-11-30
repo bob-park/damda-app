@@ -154,10 +154,24 @@ impl Tracker {
             tracker.collect_strays(now_ms);
             for path in tracker.tracked() {
                 if let Some(seen) = stamp(&path) {
-                    if let Some(key) = tracker.page_of(&path) {
-                        tracker.accept(&key, &path, now_ms);
+                    let taken = tracker
+                        .page_of(&path)
+                        .is_none_or(|key| tracker.accept(&key, &path, now_ms));
+                    if taken {
+                        tracker.stamps.insert(path, seen);
                     }
-                    tracker.stamps.insert(path, seen);
+                }
+            }
+            // Pages this Mac knew whose file is gone: removed elsewhere while the app was closed.
+            for ws in dirs_in(&tracker.sync.join("shadow")) {
+                for shadow in files_in(&ws) {
+                    let Some(id) = name_of(&shadow).strip_suffix(".json").map(str::to_owned) else {
+                        continue;
+                    };
+                    let key = (name_of(&ws), id);
+                    if tracker.is_gone(&tracker.page_path(&key)) {
+                        tracker.retire(&key, now_ms);
+                    }
                 }
             }
             tracker.prune(now_ms);
@@ -230,17 +244,41 @@ impl Tracker {
 
     /// Takes the page file as it is now as the version this Mac knows. When that replaces a
     /// different one, the old one becomes a backup.
-    fn accept(&self, key: &PageKey, path: &Path, now_ms: u64) {
-        let Ok(bytes) = fs::read(path) else { return };
+    fn accept(&self, key: &PageKey, path: &Path, now_ms: u64) -> bool {
+        let Ok(bytes) = fs::read(path) else {
+            return false;
+        };
         let shadow = self.side("shadow", key);
         match fs::read(&shadow) {
-            Ok(old) if old == bytes => return,
-            Ok(old) => {
-                let _ = self.keep(Kind::Backup, key, &old, now_ms);
-            }
-            Err(_) => {}
+            Ok(old) if old == bytes => return true,
+            // False when the old version could not be kept: it must not be replaced then.
+            Ok(old) if self.keep(Kind::Backup, key, &old, now_ms).is_err() => return false,
+            _ => {}
         }
-        let _ = store(&shadow, &bytes);
+        store(&shadow, &bytes).is_ok()
+    }
+
+    /// True when the file is really not there: its folder can be listed, and no `.icloud` stub
+    /// (older macOS: evicted, not deleted) stands in its place.
+    fn is_gone(&self, path: &Path) -> bool {
+        !path.exists()
+            && path.parent().is_some_and(|dir| fs::read_dir(dir).is_ok())
+            && !path
+                .with_file_name(format!(".{}.icloud", name_of(path)))
+                .exists()
+    }
+
+    /// The page was removed elsewhere: its last known copy becomes a backup. False (and the
+    /// copy stays) when the backup could not be written.
+    fn retire(&self, key: &PageKey, now_ms: u64) -> bool {
+        let shadow = self.side("shadow", key);
+        match fs::read(&shadow) {
+            Ok(old) => {
+                self.keep(Kind::Backup, key, &old, now_ms).is_ok()
+                    && fs::remove_file(&shadow).is_ok()
+            }
+            Err(_) => true,
+        }
     }
 
     /// The store wrote `path` itself.
@@ -268,16 +306,55 @@ impl Tracker {
 
     /// Call before a save that replaces a page's whole content. When the file holds a version
     /// from elsewhere that the editor never showed, that version is kept as a conflict.
-    pub fn guard_overwrite(&mut self, ws: &str, id: &str, now_ms: u64) {
+    pub fn guard_overwrite(&mut self, ws: &str, id: &str, now_ms: u64) -> io::Result<()> {
         let key = (ws.to_owned(), id.to_owned());
         let path = self.page_path(&key);
         let unseen =
             stamp(&path).is_some_and(|now| self.stamps.get(&path).is_some_and(|seen| *seen != now));
-        if self.unacked.remove(&key) || unseen {
+        if self.unacked.contains(&key) || unseen {
             if let Ok(theirs) = fs::read(&path) {
-                let _ = self.keep(Kind::Conflict, &key, &theirs, now_ms);
+                // If their version cannot be kept, the save fails rather than erase it.
+                self.keep(Kind::Conflict, &key, &theirs, now_ms)?;
             }
+            self.unacked.remove(&key);
         }
+        Ok(())
+    }
+
+    /// Call before a read that a write follows (a rename, a tag, a move). If the file holds a
+    /// change from elsewhere that no scan has seen, it is taken in here the way a scan would,
+    /// because after the write the scan can no longer tell.
+    pub fn noticed(&mut self, path: &Path, now_ms: u64) {
+        let (Some(key), Some(found)) = (self.page_of(path), stamp(path)) else {
+            return;
+        };
+        if self.stamps.get(path) != Some(&found) && self.accept(&key, path, now_ms) {
+            self.stamps.insert(path.to_owned(), found);
+            self.unacked.insert(key);
+        }
+    }
+
+    /// Brings back a page that was removed elsewhere, from its newest backup, so a save that
+    /// was still pending here has a page to go to. Returns its workspace.
+    pub fn revive(&mut self, id: &str, now_ms: u64) -> Option<String> {
+        let found = self
+            .versions(Kind::Backup)
+            .into_iter()
+            .find(|v| v.page_id == id)?;
+        let key = (found.workspace_id.clone(), id.to_owned());
+        if self.page_path(&key).exists() {
+            return None;
+        }
+        self.restore(Kind::Backup, &found.workspace_id, id, found.at, now_ms)
+            .ok()?;
+        Some(found.workspace_id)
+    }
+
+    /// Whether a parked save of this page still waits to be written back. Later saves must
+    /// queue behind it, or the replay would put the older text over them.
+    pub fn waiting(&self, path: &Path) -> bool {
+        self.page_of(path)
+            .is_some_and(|key| self.side("outbox", &key).exists())
     }
 
     /// The editor now shows the current file of this page.
@@ -300,8 +377,12 @@ impl Tracker {
                     continue;
                 };
                 let key = (name_of(&ws), id.to_owned());
-                let kept = fs::read(&path)
-                    .and_then(|bytes| self.keep(Kind::Conflict, &key, &bytes, now_ms));
+                // A copy that does not parse is still arriving: next round.
+                let whole = |b: &Vec<u8>| serde_json::from_slice::<serde_json::Value>(b).is_ok();
+                let Some(bytes) = fs::read(&path).ok().filter(whole) else {
+                    continue;
+                };
+                let kept = self.keep(Kind::Conflict, &key, &bytes, now_ms);
                 // Removed from the notes folder only once it is safely in the conflict store.
                 if kept.is_ok() {
                     let _ = fs::remove_file(&path);
@@ -326,8 +407,9 @@ impl Tracker {
                 };
                 if let Ok(theirs) = fs::read(&target) {
                     let known = fs::read(self.side("shadow", &key)).ok();
-                    if known.as_deref() != Some(&theirs) && theirs != ours {
-                        let _ = self.keep(Kind::Conflict, &key, &theirs, now_ms);
+                    let differs = known.as_deref() != Some(&theirs) && theirs != ours;
+                    if differs && self.keep(Kind::Conflict, &key, &theirs, now_ms).is_err() {
+                        continue;
                     }
                 }
                 if write_atomic(&target, &ours).is_ok() {
@@ -365,7 +447,9 @@ impl Tracker {
             }
             match self.page_of(path) {
                 Some(key) => {
-                    self.accept(&key, path, now_ms);
+                    if !self.accept(&key, path, now_ms) {
+                        continue;
+                    }
                     outside.pages.push(key.1.clone());
                     self.unacked.insert(key);
                 }
@@ -373,27 +457,24 @@ impl Tracker {
             }
             self.stamps.insert(path.clone(), found);
         }
+        let on_disk: HashSet<&PathBuf> = on_disk.iter().collect();
         let gone: Vec<PathBuf> = self
             .stamps
             .keys()
-            .filter(|p| !on_disk.contains(p))
-            // Evicted, not deleted: older macOS leaves a `.<name>.icloud` stub in its place.
-            .filter(|p| !p.with_file_name(format!(".{}.icloud", name_of(p))).exists())
+            .filter(|p| !on_disk.contains(p) && self.is_gone(p))
             .cloned()
             .collect();
         for path in gone {
-            self.stamps.remove(&path);
             match self.page_of(&path) {
                 Some(key) => {
-                    let shadow = self.side("shadow", &key);
-                    if let Ok(old) = fs::read(&shadow) {
-                        let _ = self.keep(Kind::Backup, &key, &old, now_ms);
-                        let _ = fs::remove_file(&shadow);
+                    if !self.retire(&key, now_ms) {
+                        continue;
                     }
                     outside.pages.push(key.1);
                 }
                 None => outside.other = true,
             }
+            self.stamps.remove(&path);
         }
         if !outside.is_empty() {
             self.prune(now_ms);
@@ -464,6 +545,8 @@ impl Tracker {
             }
         }
         write_atomic(&target, &bytes)?;
+        // The user chose this version; a save still parked for the page would undo the choice.
+        let _ = fs::remove_file(self.side("outbox", &key));
         self.own_write(&target);
         // An open editor still shows the replaced text.
         self.unacked.insert(key);
@@ -473,13 +556,15 @@ impl Tracker {
         Ok(())
     }
 
-    /// Drops a conflict copy: the user chose the page as it is.
-    pub fn discard_conflict(&self, ws: &str, id: &str, at: u64) -> io::Result<()> {
+    /// The user chose the page as it is. The other version leaves the conflicts but is kept
+    /// with the backups, so a wrong click can be undone until it ages out.
+    pub fn discard_conflict(&self, ws: &str, id: &str, at: u64, now_ms: u64) -> io::Result<()> {
         let key = (ws.to_owned(), id.to_owned());
-        fs::remove_file(
-            self.versions_dir(Kind::Conflict, &key)
-                .join(format!("{at}.json")),
-        )
+        let file = self
+            .versions_dir(Kind::Conflict, &key)
+            .join(format!("{at}.json"));
+        self.keep(Kind::Backup, &key, &fs::read(&file)?, now_ms)?;
+        fs::remove_file(file)
     }
 
     fn parked_count(&self) -> usize {
@@ -499,7 +584,9 @@ impl Tracker {
     /// the tracked folder, or the folder is in fact reachable (then the error is a real one).
     fn park(&self, path: &Path, bytes: &[u8]) -> bool {
         match self.page_of(path) {
-            Some(key) if !self.reachable() => store(&self.side("outbox", &key), bytes).is_ok(),
+            Some(key) if !self.reachable() || self.side("outbox", &key).exists() => {
+                store(&self.side("outbox", &key), bytes).is_ok()
+            }
             _ => false,
         }
     }
@@ -534,6 +621,23 @@ pub fn own_write(path: &Path) {
 
 pub fn own_remove(path: &Path) {
     with(|t| t.own_remove(path));
+}
+
+/// See `Tracker::waiting`.
+pub fn waiting(path: &Path) -> bool {
+    with(|t| t.waiting(path)).unwrap_or(false)
+}
+
+/// An error while `path` is in the tracked folder and that folder is away. For everything that
+/// would create folders: a plain folder at the iCloud path would read as "it is back, and empty".
+pub fn refuse_if_away(path: &Path) -> io::Result<()> {
+    match with(|t| path.starts_with(&t.notes) && !t.reachable()) {
+        Some(true) => Err(io::Error::new(
+            io::ErrorKind::NotConnected,
+            "the iCloud folder is away",
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// See `Tracker::park`.
@@ -777,14 +881,14 @@ mod tests {
         scan(&mut t);
 
         // The editor still holds the old text and saves it.
-        t.guard_overwrite(WS, P1, 3_000);
+        t.guard_overwrite(WS, P1, 3_000).unwrap();
         f.put(P1, &page("mine"));
         t.own_write(&f.path(P1));
 
         assert_eq!(f.titles(&t, Kind::Conflict), vec!["theirs"]);
         assert_eq!(t.problems(), 1);
         // The next save is an ordinary one.
-        t.guard_overwrite(WS, P1, 4_000);
+        t.guard_overwrite(WS, P1, 4_000).unwrap();
         assert_eq!(t.versions(Kind::Conflict).len(), 1);
     }
 
@@ -794,7 +898,7 @@ mod tests {
         let mut t = f.start();
         f.put(P1, &page("theirs, just arrived, a little longer"));
 
-        t.guard_overwrite(WS, P1, 3_000);
+        t.guard_overwrite(WS, P1, 3_000).unwrap();
 
         assert_eq!(
             f.titles(&t, Kind::Conflict),
@@ -810,7 +914,7 @@ mod tests {
         scan(&mut t);
         t.ack(P1);
 
-        t.guard_overwrite(WS, P1, 3_000);
+        t.guard_overwrite(WS, P1, 3_000).unwrap();
 
         assert!(t.versions(Kind::Conflict).is_empty());
     }
@@ -861,7 +965,7 @@ mod tests {
     }
 
     #[test]
-    fn resolving_with_this_version_only_drops_the_copy() {
+    fn resolving_with_this_version_moves_the_copy_to_the_backups() {
         let f = Fixture::new();
         let t = f.start();
         let key = (WS.to_owned(), P1.to_owned());
@@ -869,11 +973,12 @@ mod tests {
             .keep(Kind::Conflict, &key, page("theirs").as_bytes(), 1_500)
             .unwrap();
 
-        t.discard_conflict(WS, P1, at).unwrap();
+        t.discard_conflict(WS, P1, at, 3_000).unwrap();
 
         assert_eq!(fs::read_to_string(f.path(P1)).unwrap(), page("one"));
         assert!(t.versions(Kind::Conflict).is_empty());
-        assert!(t.versions(Kind::Backup).is_empty());
+        // Not gone for good: it can still be restored from the earlier versions.
+        assert_eq!(f.titles(&t, Kind::Backup), vec!["theirs"]);
     }
 
     #[test]
@@ -945,5 +1050,109 @@ mod tests {
         assert!(!t.park(&f.path(P1), b"{}"));
         assert!(!t.park(Path::new("/somewhere/else.json"), b"{}"));
         assert_eq!(t.offline(&f.path(P1)), None);
+    }
+
+    #[test]
+    fn a_save_after_the_folder_returned_goes_behind_the_parked_one() {
+        let f = Fixture::new();
+        let mut t = f.start();
+        let aside = f.away();
+        assert!(t.park(&f.path(P1), page("typed offline").as_bytes()));
+        fs::rename(aside, &f.notes).unwrap();
+
+        // No scan has replayed the parked save yet; a direct write would be undone by it.
+        assert!(t.waiting(&f.path(P1)));
+        assert!(t.park(&f.path(P1), page("typed just after").as_bytes()));
+        scan(&mut t);
+
+        assert_eq!(
+            fs::read_to_string(f.path(P1)).unwrap(),
+            page("typed just after")
+        );
+        assert!(!t.waiting(&f.path(P1)));
+    }
+
+    #[test]
+    fn reading_a_change_no_scan_has_seen_backs_it_up_and_marks_it() {
+        let f = Fixture::new();
+        let mut t = f.start();
+        f.put(P1, &page("theirs, a little longer"));
+
+        // A rename reads the file, then writes it back: the scan would never notice.
+        t.noticed(&f.path(P1), 2_000);
+        t.own_write(&f.path(P1));
+
+        assert_eq!(f.titles(&t, Kind::Backup), vec!["one"]);
+        assert!(scan(&mut t).is_empty());
+        t.guard_overwrite(WS, P1, 3_000).unwrap();
+        assert_eq!(
+            f.titles(&t, Kind::Conflict),
+            vec!["theirs, a little longer"]
+        );
+    }
+
+    #[test]
+    fn a_version_that_cannot_be_kept_is_not_replaced() {
+        let f = Fixture::new();
+        let mut t = f.start();
+        // The backups folder cannot be created: a file is in its place.
+        fs::write(f.sync.join("backups"), "").unwrap();
+        f.put(P1, &page("theirs"));
+
+        assert!(scan(&mut t).is_empty());
+        assert_eq!(
+            fs::read_to_string(t.side("shadow", &(WS.into(), P1.into()))).unwrap(),
+            page("one")
+        );
+        // Once it can be kept, the change is picked up.
+        fs::remove_file(f.sync.join("backups")).unwrap();
+        assert_eq!(scan(&mut t).pages, vec![P1]);
+        assert_eq!(f.titles(&t, Kind::Backup), vec!["one"]);
+    }
+
+    #[test]
+    fn a_page_removed_while_the_app_was_closed_leaves_a_backup() {
+        let f = Fixture::new();
+        drop(f.start());
+        fs::remove_file(f.path(P1)).unwrap();
+
+        let t = f.start();
+        assert_eq!(f.titles(&t, Kind::Backup), vec!["one"]);
+    }
+
+    #[test]
+    fn a_workspace_whose_pages_cannot_be_listed_is_not_read_as_deleted() {
+        let f = Fixture::new();
+        let mut t = f.start();
+        let pages = f.path(P1).parent().unwrap().to_owned();
+        fs::rename(&pages, pages.with_file_name("pages-not-here-yet")).unwrap();
+
+        assert!(scan(&mut t).is_empty());
+        assert!(t.versions(Kind::Backup).is_empty());
+        drop(Tracker::start(&f.notes, &f.sync, 5_000));
+        assert!(t.versions(Kind::Backup).is_empty());
+    }
+
+    #[test]
+    fn a_half_synced_conflict_copy_is_left_until_it_is_whole() {
+        let f = Fixture::new();
+        let mut t = f.start();
+        let stray = f.path(P1).with_file_name(format!("{P1} 2.json"));
+        fs::write(&stray, "{\"title\":\"ha").unwrap();
+
+        assert!(scan(&mut t).is_empty());
+        assert!(stray.exists());
+    }
+
+    #[test]
+    fn a_page_removed_elsewhere_can_be_brought_back_for_a_pending_save() {
+        let f = Fixture::new();
+        let mut t = f.start();
+        fs::remove_file(f.path(P1)).unwrap();
+        scan(&mut t);
+
+        assert_eq!(t.revive(P1, 3_000), Some(WS.to_owned()));
+        assert_eq!(fs::read_to_string(f.path(P1)).unwrap(), page("one"));
+        assert_eq!(t.revive(P2, 3_000), None);
     }
 }

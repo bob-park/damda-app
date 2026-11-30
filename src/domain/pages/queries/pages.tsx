@@ -130,6 +130,13 @@ export function usePageContentSave({ onSuccess, onError }: QueryMutationHandle<P
     onSuccess: (data) => {
       patchList(queryClient, data);
 
+      // A page removed on another Mac comes back when text typed here is saved into it.
+      const listed = queryClient.getQueryData<PageMeta[]>(pagesQueryKey(data.workspaceId));
+
+      if (listed && !listed.some((page) => page.id === data.id)) {
+        void queryClient.invalidateQueries({ queryKey: pagesQueryKey(data.workspaceId) });
+      }
+
       onSuccess?.(data);
     },
     onError: (err) => {

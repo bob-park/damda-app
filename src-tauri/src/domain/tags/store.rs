@@ -18,6 +18,7 @@ pub fn read(ws_dir: &Path) -> AppResult<TagFile> {
 /// Atomic: temp file, fsync, rename.
 pub fn write(ws_dir: &Path, file: &TagFile) -> AppResult<()> {
     let path = ws_dir.join("tags.json");
+    crate::domain::storage::tracker::refuse_if_away(&path)?;
     let tmp = ws_dir.join("tags.json.tmp");
     let bytes = serde_json::to_vec_pretty(file).map_err(io::Error::from)?;
     let mut out = fs::File::create(&tmp)?;
