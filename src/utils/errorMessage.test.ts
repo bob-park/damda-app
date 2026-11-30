@@ -9,6 +9,7 @@ const errors = {
   DB: 'db',
   IO: 'io',
   SCHEMA_TOO_NEW: 'too new',
+  REMOTE: 'remote',
   UNKNOWN: 'unknown',
   dismiss: 'dismiss',
 };

@@ -4,7 +4,7 @@ import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 
 import cx from 'classnames';
 
-export type SettingsTab = 'general' | 'icloud' | 'updates';
+export type SettingsTab = 'general' | 'icloud' | 'import' | 'updates';
 
 const svg = (children: ReactNode) => (
   <svg
@@ -35,6 +35,15 @@ const TABS: { value: SettingsTab; icon: ReactNode }[] = [
   {
     value: 'icloud',
     icon: svg(<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 10.5 3.75 3.75 0 0 1 17.5 18Z" />),
+  },
+  {
+    value: 'import',
+    icon: svg(
+      <>
+        <path d="M4 14v5h16v-5" />
+        <path d="M12 4v11M8 11l4 4 4-4" />
+      </>,
+    ),
   },
   {
     value: 'updates',

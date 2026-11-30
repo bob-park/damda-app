@@ -52,14 +52,15 @@ pub struct Options {
     pub overwrite_edited: bool,
 }
 
-/// One line of the result: which page, and what happened to it.
+/// One line of the result: which page, and what happened to it. For a skipped page `text` is
+/// a code the frontend words (`changedHere`, `elsewhere`); for a note it is a technical detail.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Item {
     pub page: String,
     pub text: String,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     /// Pages written.
@@ -293,14 +294,14 @@ impl Walk<'_> {
             State::Edited => {
                 self.report.skipped.push(Item {
                     page: title.to_owned(),
-                    text: "changed here".into(),
+                    text: "changedHere".into(),
                 });
                 Ok(false)
             }
             State::Elsewhere => {
                 self.report.skipped.push(Item {
                     page: title.to_owned(),
-                    text: "in another workspace".into(),
+                    text: "elsewhere".into(),
                 });
                 Ok(false)
             }
@@ -943,7 +944,7 @@ mod tests {
             report.skipped,
             vec![Item {
                 page: "Sub".into(),
-                text: "changed here".into()
+                text: "changedHere".into()
             }]
         );
         assert_eq!(home.page(SUB).title, "Renamed here");

@@ -3,7 +3,7 @@ mod domain;
 mod shared;
 
 use app::state::AppState;
-use domain::{bookmarks, pages, search, settings, storage, tags, workspaces};
+use domain::{bookmarks, notion, pages, search, settings, storage, tags, workspaces};
 use tauri::Manager;
 
 pub fn run() {
@@ -24,6 +24,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .manage(app::updater::UpdateState::default())
+        .manage(notion::commands::ImportState::default())
         .setup(|app| {
             // ponytail: a DB open failure aborts setup; add an error dialog (tauri-plugin-dialog,
             // as in vee-app) once real user data is at stake.
@@ -85,6 +86,9 @@ pub fn run() {
             settings::commands::set_locale,
             settings::commands::get_auto_update,
             settings::commands::set_auto_update,
+            notion::commands::notion_roots,
+            notion::commands::notion_import,
+            notion::commands::notion_cancel,
             storage::commands::storage_status,
             storage::commands::move_to_icloud,
             storage::commands::list_versions,

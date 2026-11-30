@@ -15,6 +15,10 @@ pub enum AppError {
     /// The DB was written by a newer app version (e.g. an older build reinstalled over it).
     #[error("database schema v{found} is newer than this app supports (v{supported})")]
     SchemaTooNew { found: i64, supported: i64 },
+    /// Another service answered with an error, or could not be reached. The text starts with
+    /// the HTTP status when there was one.
+    #[error("{0}")]
+    Remote(String),
 }
 
 impl AppError {
@@ -25,6 +29,7 @@ impl AppError {
             AppError::Db(_) => "DB",
             AppError::Io(_) => "IO",
             AppError::SchemaTooNew { .. } => "SCHEMA_TOO_NEW",
+            AppError::Remote(_) => "REMOTE",
         }
     }
 }

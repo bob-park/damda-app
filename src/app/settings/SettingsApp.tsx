@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import AutostartSwitch from '@/app/settings/_components/AutostartSwitch';
 import CloudSection from '@/app/settings/_components/CloudSection';
+import ImportSection from '@/app/settings/_components/ImportSection';
 import Tabs, { type SettingsTab } from '@/app/settings/_components/Tabs';
 import ThemePicker from '@/app/settings/_components/ThemePicker';
 import UpdateSection from '@/domain/updater/components/UpdateSection';
@@ -65,6 +66,7 @@ export default function SettingsApp() {
             <CloudSection />
           </SettingSection>
         )}
+        {tab === 'import' && <ImportSection />}
         {tab === 'updates' && (
           <SettingSection>
             <UpdateSection />
