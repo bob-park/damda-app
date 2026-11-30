@@ -198,7 +198,7 @@ export const en = {
   search: {
     title: 'Search',
     placeholder: 'Search this workspace',
-    hint: 'Type to search titles and text, or pick a tag.',
+    hint: 'Type to search titles, text and tag names, or pick a tag.',
     empty: (query: string) => (query ? `No pages match “${query}”.` : 'No pages have these tags.'),
     results: 'Results',
     tags: 'Narrow by tag',

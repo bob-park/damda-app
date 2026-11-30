@@ -387,6 +387,33 @@ mod tests {
     }
 
     #[test]
+    fn typed_text_also_finds_pages_by_the_name_of_their_tags() {
+        let (conn, dir, ws) = setup();
+        let rust = tags::create(&conn, dir.path(), &ws, "Rust").unwrap().id;
+        let tagged = page(&conn, dir.path(), &ws, "Cargo notes", "build tips");
+        let titled = page(&conn, dir.path(), &ws, "Rust ownership", "borrowing");
+        page(&conn, dir.path(), &ws, "Groceries", "milk");
+        tags::set_page_tags(&conn, dir.path(), &tagged, &[rust.clone()]).unwrap();
+
+        // Both under three characters (a plain scan) and longer (the trigram index), any case.
+        for query in ["ru", "rus", "RUST"] {
+            let mut found = ids(&conn, &ws, query, &[]);
+            found.sort();
+            let mut expected = vec![tagged.clone(), titled.clone()];
+            expected.sort();
+            assert_eq!(found, expected, "{query}");
+        }
+        // A title match still ranks first.
+        assert_eq!(ids(&conn, &ws, "rust", &[])[0], titled);
+        // Another workspace's tag of the same name does not count.
+        let other = workspaces::create(&conn, dir.path(), "Work").unwrap().id;
+        tags::create(&conn, dir.path(), &other, "Groceries").unwrap();
+        assert_eq!(ids(&conn, &ws, "grocer", &[]).len(), 1);
+        // `%` and `_` in the text are characters, not wildcards.
+        assert!(ids(&conn, &ws, "%", &[]).is_empty());
+    }
+
+    #[test]
     fn the_index_follows_save_rename_trash_restore_and_purge() {
         let (conn, dir, ws) = setup();
         let id = page(&conn, dir.path(), &ws, "First title", "first body");
