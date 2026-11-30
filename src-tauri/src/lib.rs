@@ -126,6 +126,7 @@ pub fn run() {
             pages::commands::patch_page_properties,
             bookmarks::commands::fetch_link_preview,
             search::commands::search_pages,
+            search::commands::search_tags,
             tags::commands::list_tags,
             tags::commands::create_tag,
             tags::commands::update_tag,

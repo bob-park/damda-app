@@ -84,26 +84,57 @@ fn collect(blocks: &Value, out: &mut String) {
 }
 
 /// Every string inside a JSON value, one per line.
-/// Option id → name, for the select and multi-select columns of a row's database.
-pub type OptionNames = std::collections::HashMap<String, String>;
+/// One option of a select or multi-select column.
+pub struct OptionInfo {
+    pub name: String,
+    pub color: String,
+    /// From a multi-select column: a tag of the row.
+    pub tag: bool,
+}
 
-/// The option names of a database definition (`None`: not a database, no names).
+/// Option id → option, for the select and multi-select columns of a row's database.
+pub type OptionNames = std::collections::HashMap<String, OptionInfo>;
+
+/// The options of a database definition (`None`: not a database, no options).
 pub fn option_names(database: Option<&Value>) -> OptionNames {
     let props = database.and_then(|d| d["properties"].as_array());
-    let options = props
-        .into_iter()
-        .flatten()
-        .flat_map(|p| p["options"].as_array().into_iter().flatten());
-    options
-        .filter_map(|o| Some((o["id"].as_str()?.to_owned(), o["name"].as_str()?.to_owned())))
-        .collect()
+    let mut out = OptionNames::new();
+    for prop in props.into_iter().flatten() {
+        let tag = prop["type"] == "multiSelect";
+        for o in prop["options"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(name)) = (o["id"].as_str(), o["name"].as_str()) {
+                let color = o["color"].as_str().unwrap_or("gray").to_owned();
+                out.insert(
+                    id.to_owned(),
+                    OptionInfo {
+                        name: name.to_owned(),
+                        color,
+                        tag,
+                    },
+                );
+            }
+        }
+    }
+    out
+}
+
+/// A tag of the workspace's database rows, as the search lists it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct RowTag {
+    pub name: String,
+    pub color: String,
+}
+
+/// The tags in use by the workspace's rows (not in the trash), each name once, by name.
+pub fn tags(conn: &Connection, ws_id: &str) -> AppResult<Vec<RowTag>> {
+    repository::row_tags(conn, ws_id)
 }
 
 /// Every string in `value`, an option id written as the option's name.
 fn strings(value: &Value, names: &OptionNames, out: &mut String) {
     match value {
         Value::String(text) if !text.is_empty() => {
-            out.push_str(names.get(text).unwrap_or(text));
+            out.push_str(names.get(text).map_or(text.as_str(), |o| o.name.as_str()));
             out.push('\n');
         }
         Value::Array(items) => items.iter().for_each(|item| strings(item, names, out)),
@@ -129,8 +160,26 @@ pub fn index_page(
     names: &OptionNames,
 ) -> AppResult<()> {
     if page.trashed_at.is_some() {
+        repository::put_tags(conn, ws_id, &page.id, &[])?;
         return repository::put(conn, ws_id, &page.id, None);
     }
+    let mut tags: Vec<(&str, &str)> = Vec::new();
+    for value in page.properties.values() {
+        for id in value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if let Some(o) = names
+                .get(id)
+                .filter(|o| o.tag && !tags.iter().any(|(n, _)| *n == o.name))
+            {
+                tags.push((&o.name, &o.color));
+            }
+        }
+    }
+    repository::put_tags(conn, ws_id, &page.id, &tags)?;
     let mut body = block_text(&page.content);
     // A row is also found by what its cells say.
     for value in page.properties.values() {
@@ -150,6 +199,7 @@ pub fn drop_index(conn: &Connection, ws_id: &str) -> AppResult<()> {
 }
 
 pub fn remove_page(conn: &Connection, ws_id: &str, page_id: &str) -> AppResult<()> {
+    repository::put_tags(conn, ws_id, page_id, &[])?;
     repository::put(conn, ws_id, page_id, None)
 }
 
@@ -221,7 +271,7 @@ pub fn search(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::{pages, tags, workspaces};
+    use crate::domain::{pages, workspaces};
     use crate::shared::db;
     use rusqlite::Connection;
     use serde_json::json;
@@ -383,29 +433,6 @@ mod tests {
         pages::trash(&conn, dir.path(), &gone).unwrap();
 
         assert_eq!(ids(&conn, &ws, "shared", &[]), vec![here]);
-    }
-
-    #[test]
-    fn tag_filter_requires_every_tag_and_works_with_an_empty_query() {
-        let (conn, dir, ws) = setup();
-        let rust = tags::create(&conn, dir.path(), &ws, "rust").unwrap().id;
-        let tips = tags::create(&conn, dir.path(), &ws, "tips").unwrap().id;
-        let both = page(&conn, dir.path(), &ws, "Both", "alpha");
-        let one = page(&conn, dir.path(), &ws, "One", "alpha");
-        page(&conn, dir.path(), &ws, "None", "alpha");
-        tags::set_page_tags(&conn, dir.path(), &both, &[rust.clone(), tips.clone()]).unwrap();
-        tags::set_page_tags(&conn, dir.path(), &one, &[rust.clone()]).unwrap();
-
-        assert_eq!(
-            ids(&conn, &ws, "alpha", &[rust.clone(), tips.clone()]),
-            vec![both.clone()]
-        );
-        let mut tagged = ids(&conn, &ws, "", &[rust.clone()]);
-        tagged.sort();
-        let mut expected = vec![both, one];
-        expected.sort();
-        assert_eq!(tagged, expected);
-        assert!(ids(&conn, &ws, "", &[]).is_empty());
     }
 
     #[test]

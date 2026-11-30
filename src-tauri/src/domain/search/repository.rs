@@ -33,20 +33,57 @@ pub fn prune(conn: &Connection, ws_id: &str) -> AppResult<()> {
         "DELETE FROM page_text WHERE workspace_id = ?1 AND page_id NOT IN (SELECT id FROM pages)",
         [ws_id],
     )?;
+    conn.execute(
+        "DELETE FROM row_tags WHERE workspace_id = ?1 AND page_id NOT IN (SELECT id FROM pages)",
+        [ws_id],
+    )?;
     Ok(())
+}
+
+/// Replaces the tag names of one row.
+pub fn put_tags(
+    conn: &Connection,
+    ws_id: &str,
+    page_id: &str,
+    tags: &[(&str, &str)],
+) -> AppResult<()> {
+    conn.execute("DELETE FROM row_tags WHERE page_id = ?1", [page_id])?;
+    for (name, color) in tags {
+        conn.execute(
+            "INSERT OR IGNORE INTO row_tags (page_id, workspace_id, name, color) VALUES (?1, ?2, ?3, ?4)",
+            params![page_id, ws_id, name, color],
+        )?;
+    }
+    Ok(())
+}
+
+/// Each tag name in use once, with the color it was first given, by name.
+pub fn row_tags(conn: &Connection, ws_id: &str) -> AppResult<Vec<super::RowTag>> {
+    let mut stmt = conn.prepare(
+        "SELECT name, (SELECT color FROM row_tags f WHERE f.workspace_id = ?1 AND f.name = r.name ORDER BY f.rowid LIMIT 1)
+         FROM row_tags r WHERE workspace_id = ?1 GROUP BY name ORDER BY name COLLATE NOCASE",
+    )?;
+    let rows = stmt.query_map([ws_id], |r| {
+        Ok(super::RowTag {
+            name: r.get(0)?,
+            color: r.get(1)?,
+        })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn remove_workspace(conn: &Connection, ws_id: &str) -> AppResult<()> {
     conn.execute("DELETE FROM page_text WHERE workspace_id = ?1", [ws_id])?;
+    conn.execute("DELETE FROM row_tags WHERE workspace_id = ?1", [ws_id])?;
     Ok(())
 }
 
-/// `AND page_id IN (pages carrying every one of the tags)`, with its parameters appended.
-fn tag_clause(tag_ids: &[String], args: &mut Vec<String>) -> String {
-    if tag_ids.is_empty() {
+/// `AND page_id IN (rows carrying every one of the tag names)`, with its parameters appended.
+fn tag_clause(tag_names: &[String], args: &mut Vec<String>) -> String {
+    if tag_names.is_empty() {
         return String::new();
     }
-    let marks = tag_ids
+    let marks = tag_names
         .iter()
         .map(|id| {
             args.push(id.clone());
@@ -55,9 +92,9 @@ fn tag_clause(tag_ids: &[String], args: &mut Vec<String>) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        " AND page_id IN (SELECT page_id FROM page_tags WHERE tag_id IN ({marks})
-                          GROUP BY page_id HAVING count(DISTINCT tag_id) = {})",
-        tag_ids.len()
+        " AND page_id IN (SELECT page_id FROM row_tags WHERE workspace_id = ?1 AND name IN ({marks})
+                          GROUP BY page_id HAVING count(DISTINCT name) = {})",
+        tag_names.len()
     )
 }
 

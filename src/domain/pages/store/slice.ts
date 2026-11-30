@@ -111,10 +111,10 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
     },
     search: undefined,
     // Not persisted: `set` directly, the layout did not change.
-    openSearch: (tagId) =>
+    openSearch: (tagName) =>
       set(
         (state) => {
-          state.search = { tagIds: tagId ? [tagId] : [] };
+          state.search = { tagNames: tagName ? [tagName] : [] };
         },
         false,
         'pages/openSearch',
@@ -127,13 +127,15 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
         false,
         'pages/closeSearch',
       ),
-    toggleSearchTag: (tagId) =>
+    toggleSearchTag: (tagName) =>
       set(
         (state) => {
           if (state.search) {
-            const { tagIds } = state.search;
+            const { tagNames } = state.search;
 
-            state.search.tagIds = tagIds.includes(tagId) ? tagIds.filter((id) => id !== tagId) : [...tagIds, tagId];
+            state.search.tagNames = tagNames.includes(tagName)
+              ? tagNames.filter((id) => id !== tagName)
+              : [...tagNames, tagName];
           }
         },
         false,

@@ -1721,4 +1721,84 @@ mod tests {
         reindex(&conn, dir.path(), &w).unwrap();
         assert_eq!(ids("ferris"), vec![row]);
     }
+
+    #[test]
+    fn the_tags_of_database_rows_are_listed_and_narrow_the_search() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let tags_db = |rust: &str| {
+            json!({ "properties": [{ "id": "title", "name": "Name", "type": "title" },
+                { "id": "tags", "name": "Tags", "type": "multiSelect", "options": [
+                    { "id": "o-rust", "name": rust, "color": "blue" }, { "id": "o-tips", "name": "tips", "color": "green" },
+                    { "id": "o-idle", "name": "unused", "color": "red" }] },
+                { "id": "state", "name": "State", "type": "select", "options": [{ "id": "o-done", "name": "done", "color": "gray" }] }],
+                "views": [] })
+        };
+        let other_db = json!({ "properties": [{ "id": "title", "name": "Name", "type": "title" },
+            { "id": "kinds", "name": "Kinds", "type": "multiSelect", "options": [{ "id": "k-rust", "name": "rust", "color": "orange" }] }],
+            "views": [] });
+        let db = create_database(&conn, dir.path(), &w, None, tags_db("rust"))
+            .unwrap()
+            .id;
+        let db2 = create_database(&conn, dir.path(), &w, None, other_db)
+            .unwrap()
+            .id;
+        let a = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        let b = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        let c = create(&conn, dir.path(), &w, Some(&db2)).unwrap().id;
+        let gone = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        patch_properties(
+            &conn,
+            dir.path(),
+            &a,
+            patch(json!({ "tags": ["o-rust", "o-tips"], "state": "o-done" })),
+        )
+        .unwrap();
+        patch_properties(&conn, dir.path(), &b, patch(json!({ "tags": ["o-tips"] }))).unwrap();
+        patch_properties(&conn, dir.path(), &c, patch(json!({ "kinds": ["k-rust"] }))).unwrap();
+        patch_properties(
+            &conn,
+            dir.path(),
+            &gone,
+            patch(json!({ "tags": ["o-idle"] })),
+        )
+        .unwrap();
+        trash(&conn, dir.path(), &gone).unwrap();
+
+        // Names used by rows still in use, once each, by name; a select is not a tag.
+        let names: Vec<(String, String)> = crate::domain::search::tags(&conn, &w)
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.name, t.color))
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                ("rust".into(), "blue".into()),
+                ("tips".into(), "green".into())
+            ]
+        );
+
+        let found = |tags: &[&str]| -> Vec<String> {
+            let tags: Vec<String> = tags.iter().map(|t| t.to_string()).collect();
+            let mut ids: Vec<String> = crate::domain::search::search(&conn, &w, "", &tags)
+                .unwrap()
+                .into_iter()
+                .map(|h| h.page.id)
+                .collect();
+            ids.sort();
+            ids
+        };
+        let mut rust_rows = vec![a.clone(), c.clone()];
+        rust_rows.sort();
+        // The same name in two databases is one tag.
+        assert_eq!(found(&["rust"]), rust_rows);
+        assert_eq!(found(&["rust", "tips"]), vec![a.clone()]);
+        assert!(found(&["unused"]).is_empty());
+
+        // Renaming the option follows through.
+        set_database(&conn, dir.path(), &db, tags_db("ferris")).unwrap();
+        assert_eq!(found(&["ferris"]), vec![a.clone()]);
+        assert_eq!(found(&["rust"]), vec![c]);
+    }
 }

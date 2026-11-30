@@ -14,10 +14,10 @@ export interface PagesState {
   activeTabId?: string;
   expandedIds: string[];
   /** The search dialog, when open, and the tags it is narrowed to. */
-  search?: { tagIds: string[] };
-  openSearch: (tagId?: string) => void;
+  search?: { tagNames: string[] };
+  openSearch: (tagName?: string) => void;
   closeSearch: () => void;
-  toggleSearchTag: (tagId: string) => void;
+  toggleSearchTag: (name: string) => void;
   sidebarCollapsed: boolean;
   /** What the sidebar shows. Not remembered across launches. */
   sidebarView: 'pages' | 'trash';
