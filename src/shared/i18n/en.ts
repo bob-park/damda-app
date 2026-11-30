@@ -25,6 +25,7 @@ export const en = {
   /** Keyed by `AppError.code` (src-tauri/src/shared/error.rs). */
   errors: {
     INVALID_INPUT: "That value isn't allowed.",
+    NOT_FOUND: 'That page no longer exists.',
     DB: "Couldn't save to the database.",
     IO: "Couldn't read or write a file.",
     SCHEMA_TOO_NEW: 'This data was created by a newer version of the app. Please update the app.',

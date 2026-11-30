@@ -6,6 +6,8 @@ use serde::{Serialize, Serializer, ser::SerializeStruct};
 pub enum AppError {
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("not found: {0}")]
+    NotFound(String),
     #[error("database error: {0}")]
     Db(#[from] rusqlite::Error),
     #[error("io error: {0}")]
@@ -19,6 +21,7 @@ impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
             AppError::InvalidInput(_) => "INVALID_INPUT",
+            AppError::NotFound(_) => "NOT_FOUND",
             AppError::Db(_) => "DB",
             AppError::Io(_) => "IO",
             AppError::SchemaTooNew { .. } => "SCHEMA_TOO_NEW",

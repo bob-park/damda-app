@@ -25,6 +25,7 @@ export const ko: Dict = {
   },
   errors: {
     INVALID_INPUT: '허용되지 않는 값이에요.',
+    NOT_FOUND: '페이지를 찾을 수 없습니다.',
     DB: '데이터베이스에 저장하지 못했어요.',
     IO: '파일을 읽거나 쓰지 못했어요.',
     SCHEMA_TOO_NEW: '더 새로운 버전의 앱이 만든 데이터예요. 앱을 업데이트해 주세요.',
