@@ -42,7 +42,8 @@ export default function SettingsApp() {
       </div>
       <Tabs value={tab} onChange={setTab} />
       <div
-        className="flex-1 overflow-y-auto px-7 py-4"
+        key={tab}
+        className="motion-safe:animate-page flex-1 overflow-y-auto px-7 py-4"
         id="settings-panel"
         role="tabpanel"
         aria-labelledby={`tab-${tab}`}

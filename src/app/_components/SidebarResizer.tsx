@@ -26,6 +26,8 @@ export default function SidebarResizer() {
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    // The sidebar follows the pointer directly while dragged, without its width transition.
+    e.currentTarget.parentElement?.setAttribute('data-resizing', '');
     startRef.current = { x: e.clientX, width: sidebarWidth };
   };
 
@@ -37,7 +39,8 @@ export default function SidebarResizer() {
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.parentElement?.removeAttribute('data-resizing');
     startRef.current = undefined;
   };
 
@@ -60,7 +63,7 @@ export default function SidebarResizer() {
       aria-valuemax={SIDEBAR_WIDTH.max}
       tabIndex={0}
       title={t.nav.resizeSidebar}
-      className="hover:bg-primary/40 focus-visible:bg-primary/40 absolute top-0 -right-1 z-10 h-full w-2 cursor-col-resize touch-none focus-visible:outline-none"
+      className="hover:bg-primary/40 focus-visible:bg-primary/40 absolute top-0 right-0 z-10 h-full w-1.5 cursor-col-resize touch-none focus-visible:outline-none"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

@@ -115,7 +115,7 @@ export default function PageTags({ pageId, tagIds, onPick }: PageTagsProps) {
         <div
           role="dialog"
           aria-label={t.tags.picker}
-          className="border-base-300 bg-card absolute top-7 left-0 z-20 flex w-64 flex-col gap-1 rounded-xl border p-2 text-[13px] shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute top-7 left-0 z-20 flex w-64 origin-top-left flex-col gap-1 rounded-xl border p-2 text-[13px] shadow-lg"
         >
           <input
             autoFocus

@@ -358,7 +358,7 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
           <div className="pointer-events-none sticky bottom-4 flex justify-center">
             <button
               type="button"
-              className="border-base-300 bg-card text-primary pointer-events-auto cursor-pointer rounded-xl border px-3.5 py-2 font-semibold shadow-lg select-none"
+              className="border-base-300 bg-card text-primary motion-safe:animate-pop pointer-events-auto cursor-pointer rounded-xl border px-3.5 py-2 font-semibold shadow-lg select-none"
               onClick={handleMakeBookmark}
             >
               {t.editor.makeBookmark}

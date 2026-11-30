@@ -98,7 +98,7 @@ export default function App() {
   return (
     <div className="bg-base-100 flex h-full">
       <Rail />
-      {!sidebarCollapsed && <Sidebar />}
+      <Sidebar collapsed={sidebarCollapsed} />
       <main className="flex min-w-0 flex-1 flex-col">
         <TabBar />
         <div className="px-4 pt-4 empty:hidden">
@@ -113,12 +113,16 @@ export default function App() {
           {activeTabId ? (
             // A database page shows its views; every other page is a document.
             pages.find((item) => item.id === activeTabId)?.kind === 'database' ? (
-              <DatabaseView key={activeTabId} pageId={activeTabId} />
+              <div key={activeTabId} className="motion-safe:animate-page flex min-w-0 flex-1">
+                <DatabaseView pageId={activeTabId} />
+              </div>
             ) : (
-              <PageEditor key={activeTabId} pageId={activeTabId} />
+              <div key={activeTabId} className="motion-safe:animate-page flex min-w-0 flex-1">
+                <PageEditor pageId={activeTabId} />
+              </div>
             )
           ) : (
-            <div className="m-auto flex flex-col items-center gap-3.5 px-4">
+            <div className="motion-safe:animate-page m-auto flex flex-col items-center gap-3.5 px-4">
               <Mascot className="h-28 w-32" />
               <p className="text-muted max-w-xs text-center text-balance break-keep">{t.pages.nothingOpen}</p>
             </div>

@@ -94,7 +94,7 @@ export default function SearchDialog() {
     <dialog
       ref={dialogRef}
       aria-label={t.search.title}
-      className="border-base-300 bg-card text-base-content mx-auto mt-[12vh] w-[560px] max-w-[calc(100vw-48px)] rounded-xl border p-0 shadow-lg backdrop:bg-black/30"
+      className="border-base-300 bg-card text-base-content motion-safe:animate-dialog motion-safe:backdrop:animate-fade mx-auto mt-[12vh] w-[560px] max-w-[calc(100vw-48px)] rounded-xl border p-0 shadow-lg backdrop:bg-black/30"
       onCancel={(e) => {
         e.preventDefault();
         handleClose();

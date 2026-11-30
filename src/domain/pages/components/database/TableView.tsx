@@ -121,7 +121,7 @@ function Header({ property, width, onRename, onRetype, onHide, onDelete, onResiz
         <div
           role="dialog"
           aria-label={property.name}
-          className="border-base-300 bg-card text-base-content absolute top-8 left-0 z-20 flex w-56 flex-col gap-1.5 rounded-xl border p-2 shadow-lg"
+          className="border-base-300 bg-card text-base-content motion-safe:animate-pop absolute top-8 left-0 z-20 flex w-56 origin-top-left flex-col gap-1.5 rounded-xl border p-2 shadow-lg"
         >
           <input
             autoFocus

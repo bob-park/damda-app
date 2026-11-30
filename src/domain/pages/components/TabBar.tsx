@@ -110,10 +110,13 @@ export default function TabBar() {
           return (
             <div
               key={id}
-              className={cx('group flex h-7.5 max-w-44 shrink-0 items-center rounded-t-lg border border-b-0 pr-1', {
-                'border-base-300 bg-base-100': selected,
-                'text-muted hover:bg-subtle border-transparent': !selected,
-              })}
+              className={cx(
+                'group motion-safe:animate-fade flex h-7.5 max-w-44 shrink-0 items-center rounded-t-lg border border-b-0 pr-1',
+                {
+                  'border-base-300 bg-base-100': selected,
+                  'text-muted hover:bg-subtle border-transparent': !selected,
+                },
+              )}
               onAuxClick={(e) => {
                 if (e.button === 1) {
                   closeTab(id);

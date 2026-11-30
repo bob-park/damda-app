@@ -138,7 +138,7 @@ export default function WorkspaceSwitcher() {
         <div
           role="menu"
           aria-label={t.workspaces.menu}
-          className="border-base-300 bg-card absolute top-9 right-2 left-2 z-20 flex flex-col rounded-xl border p-1 shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute top-9 right-2 left-2 z-20 flex origin-top-right flex-col rounded-xl border p-1 shadow-lg"
           onKeyDown={handleMenuKeyDown}
         >
           {workspaces.map((ws, i) => (

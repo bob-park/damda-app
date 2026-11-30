@@ -110,7 +110,7 @@ export default function ViewTabs({ views, activeId, onSelect, onAdd, onRename, o
         <div
           role="menu"
           aria-label={t.database.addView}
-          className="border-base-300 bg-card absolute top-8 left-0 z-20 flex w-40 flex-col rounded-xl border p-1 shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute top-8 left-0 z-20 flex w-40 origin-top-left flex-col rounded-xl border p-1 shadow-lg"
         >
           {KINDS.map((kind, i) => (
             <button
@@ -133,7 +133,7 @@ export default function ViewTabs({ views, activeId, onSelect, onAdd, onRename, o
         <div
           role="dialog"
           aria-label={active.name}
-          className="border-base-300 bg-card absolute top-8 left-0 z-20 flex w-52 flex-col gap-1 rounded-xl border p-2 shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute top-8 left-0 z-20 flex w-52 origin-top-left flex-col gap-1 rounded-xl border p-2 shadow-lg"
         >
           <input
             autoFocus

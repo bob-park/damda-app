@@ -149,6 +149,53 @@
   --color-preview-light: #f6f5fb;
   --color-preview-dark: #121318;
   --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  /*
+   * Motion (option B, "standard"): things appear by fading in while growing from 96%, layout
+   * changes glide, nothing bounces. Every use goes through `motion-safe:`, so macOS "Reduce
+   * motion" turns it all off. `backwards`: once done, an animation leaves no transform behind
+   * (a held transform would change where fixed-position children are placed).
+   */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop: pop 180ms var(--ease-out-quint) backwards;
+  --animate-dialog: dialog-in 220ms var(--ease-out-quint) backwards;
+  --animate-fade: fade-in 220ms var(--ease-out-quint) backwards;
+  --animate-page: page-in 220ms var(--ease-out-quint) backwards;
+  --animate-row: row-in 180ms var(--ease-out-quint) backwards;
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.96);
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
 }
 
 /* A plain box-shadow: a theme `--shadow-*` goes through Tailwind's ring/inset shadow stack. */
@@ -173,6 +220,18 @@
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
+  }
+
+  /* Hover and selection colors change smoothly instead of jumping. */
+  @media (prefers-reduced-motion: no-preference) {
+    button,
+    [role='tab'],
+    [role='treeitem'],
+    [role='menuitem'] {
+      transition-property: background-color, color, border-color, opacity, box-shadow;
+      transition-duration: 120ms;
+      transition-timing-function: var(--ease-out-quint);
+    }
   }
 }
 

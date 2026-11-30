@@ -105,7 +105,7 @@ export default function SelectEditor({
         <div
           role="dialog"
           aria-label={property.name}
-          className="border-base-300 bg-card absolute top-8 left-0 z-20 flex w-60 flex-col gap-1 rounded-xl border p-2 shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute top-8 left-0 z-20 flex w-60 origin-top-left flex-col gap-1 rounded-xl border p-2 shadow-lg"
         >
           <input
             autoFocus

@@ -129,7 +129,7 @@ export default function PageTreeRow({
       // The ring goes inside the edge: the row is as wide as the sidebar, and one drawn outside
       // it (the global 2px offset) would stick out past it.
       className={cx(
-        'group relative flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg pr-1 focus-visible:-outline-offset-2',
+        'group motion-safe:animate-row relative flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg pr-1 focus-visible:-outline-offset-2',
         {
           'bg-accent-subtle text-primary font-semibold': active || dropZone === 'inside',
           'hover:bg-subtle': !active && dropZone !== 'inside',
@@ -158,10 +158,14 @@ export default function PageTreeRow({
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        className={cx(ACTION, 'shrink-0 motion-safe:transition-transform', {
-          'rotate-90': expanded,
-          invisible: !hasChildren,
-        })}
+        className={cx(
+          ACTION,
+          'shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-(--ease-out-quint)',
+          {
+            'rotate-90': expanded,
+            invisible: !hasChildren,
+          },
+        )}
         onClick={stop(onToggle)}
       >
         <Icon name="chevron" size={12} />
@@ -216,7 +220,7 @@ export default function PageTreeRow({
           ref={menuRef}
           role="menu"
           aria-label={t.pages.rowMenu}
-          className="border-base-300 bg-card text-base-content absolute top-7 right-1 z-10 flex min-w-32 flex-col rounded-xl border p-1 font-normal shadow-lg"
+          className="border-base-300 bg-card text-base-content motion-safe:animate-pop absolute top-7 right-1 z-10 flex min-w-32 origin-top-right flex-col rounded-xl border p-1 font-normal shadow-lg"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={handleMenuKeyDown}
         >

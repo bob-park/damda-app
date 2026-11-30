@@ -50,7 +50,7 @@ export default function ConfirmDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="border-base-300 bg-card text-base-content m-auto w-[340px] rounded-xl border p-5 shadow-lg backdrop:bg-black/30"
+      className="border-base-300 bg-card text-base-content motion-safe:animate-dialog motion-safe:backdrop:animate-fade m-auto w-[340px] rounded-xl border p-5 shadow-lg backdrop:bg-black/30"
       onCancel={(e) => {
         e.preventDefault();
         onCancel();

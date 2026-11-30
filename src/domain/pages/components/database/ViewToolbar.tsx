@@ -48,7 +48,7 @@ function Popover({ label, count, children }: { label: string; count?: number; ch
         <div
           role="dialog"
           aria-label={label}
-          className="border-base-300 bg-card absolute top-full right-0 z-20 mt-1 flex w-[340px] max-w-full flex-col gap-1.5 rounded-xl border p-2 shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute top-full right-0 z-20 mt-1 flex w-[340px] max-w-full origin-top-right flex-col gap-1.5 rounded-xl border p-2 shadow-lg"
         >
           {children}
         </div>
