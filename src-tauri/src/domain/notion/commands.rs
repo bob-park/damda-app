@@ -6,7 +6,6 @@ use crate::app::notion_http::Http;
 use crate::app::state::AppState;
 use crate::domain::storage::commands::STORAGE_CHANGED;
 use crate::shared::error::{AppError, AppResult};
-use serde::Serialize;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -19,12 +18,6 @@ pub const IMPORT_DONE: &str = "import://done";
 pub struct ImportState {
     running: AtomicBool,
     cancel: Arc<AtomicBool>,
-}
-
-#[derive(Clone, Serialize)]
-struct Progress<'a> {
-    pages: u32,
-    current: &'a str,
 }
 
 /// The pages and databases the token can reach whose parent it cannot.
@@ -72,8 +65,8 @@ pub fn notion_import(
             roots,
             overwrite_edited,
         };
-        let progress = |pages: u32, current: &str| {
-            let _ = app.emit(IMPORT_PROGRESS, Progress { pages, current });
+        let progress = |p: &super::Progress| {
+            let _ = app.emit(IMPORT_PROGRESS, p.clone());
         };
         let report = match Http::new(token) {
             Ok(api) => super::run(

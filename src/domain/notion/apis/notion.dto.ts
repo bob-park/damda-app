@@ -21,7 +21,9 @@ export interface ImportReport {
   error?: string;
 }
 
+/** Mirrors `notion::Progress`: `done` of the `found` pages and databases; `found` grows while the import runs. */
 export interface ImportProgress {
-  pages: number;
+  done: number;
+  found: number;
   current: string;
 }

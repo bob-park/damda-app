@@ -276,7 +276,7 @@ export const en = {
     overwrite: 'Replace pages changed here',
     overwriteHint: 'On: edits you made in Damda to imported pages are replaced by the Notion version.',
     ready: (count: number) => `${count} selected, with everything inside`,
-    running: (count: number) => `Importing… ${count} ${count === 1 ? 'page' : 'pages'} so far`,
+    running: (done: number, found: number) => `Importing… ${done} / ${found}`,
     start: 'Import',
     cancel: 'Stop',
     done: 'Import finished',

@@ -278,7 +278,7 @@ export const ko: Dict = {
     overwrite: '여기서 고친 페이지도 바꾸기',
     overwriteHint: '켜면, 가져온 뒤 Damda에서 고친 내용이 Notion 내용으로 바뀌어요.',
     ready: (count: number) => `${count}개 선택됨 (안에 든 것까지 모두)`,
-    running: (count: number) => `가져오는 중… 지금까지 ${count}페이지`,
+    running: (done: number, found: number) => `가져오는 중… ${done} / ${found}`,
     start: '가져오기',
     cancel: '중지',
     done: '가져오기를 마쳤어요',

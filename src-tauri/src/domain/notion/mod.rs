@@ -198,13 +198,27 @@ enum State {
     Trashed,
 }
 
+/// How far an import has got: `done` of the `found` pages and databases. `found` grows while
+/// the import runs (a page shows its subpages only once it is read), so it is a lower bound of
+/// the total until `done` reaches it at the end.
+#[derive(Debug, Clone, Serialize)]
+pub struct Progress<'a> {
+    pub done: u32,
+    pub found: u32,
+    /// Title of the page or database just handled.
+    pub current: &'a str,
+}
+
 struct Walk<'a> {
     api: &'a dyn Api,
     db: &'a Mutex<Connection>,
     notes: &'a Path,
     options: &'a Options,
     cancel: &'a AtomicBool,
-    progress: &'a dyn Fn(u32, &str),
+    progress: &'a dyn Fn(&Progress),
+    done: u32,
+    found: u32,
+    current: String,
     report: Report,
     failures: u32,
     seen: HashSet<String>,
@@ -218,7 +232,7 @@ pub fn run(
     notes: &Path,
     options: &Options,
     cancel: &AtomicBool,
-    progress: &dyn Fn(u32, &str),
+    progress: &dyn Fn(&Progress),
 ) -> Report {
     let mut walk = Walk {
         api,
@@ -227,6 +241,9 @@ pub fn run(
         options,
         cancel,
         progress,
+        done: 0,
+        found: options.roots.len() as u32,
+        current: String::new(),
         report: Report::default(),
         failures: 0,
         seen: HashSet::new(),
@@ -242,6 +259,16 @@ pub fn run(
 }
 
 impl Walk<'_> {
+    /// One more page or database handled, whatever came of it.
+    fn advance(&mut self) {
+        self.done += 1;
+        (self.progress)(&Progress {
+            done: self.done,
+            found: self.found,
+            current: &self.current,
+        });
+    }
+
     fn stopped(&self) -> bool {
         self.cancel.load(Ordering::Relaxed) || self.report.error.is_some()
     }
@@ -449,11 +476,17 @@ impl Walk<'_> {
         if self.stopped() || !self.seen.insert(id.to_owned()) {
             return;
         }
+        self.current = id.to_owned();
         let mut found = Vec::new();
         let result = self.page_inner(id, parent, row, known, &mut found);
         self.settle(id, result);
         // Under a page that is not here (kept elsewhere, or not written), nothing can go.
-        if !self.present(id) {
+        let present = self.present(id);
+        if present {
+            self.found += found.len() as u32;
+        }
+        self.advance();
+        if !present {
             return;
         }
         for child in found {
@@ -487,6 +520,7 @@ impl Walk<'_> {
             Some(defs) => convert::row(object, defs),
             None => (title_of(object), serde_json::Map::new()),
         };
+        self.current = title.clone();
         let mut notes = Notes::default();
         // Read even when the page itself is kept as it is: its subpages may be new.
         let mut content = self.blocks(id, &mut notes, found)?;
@@ -542,7 +576,6 @@ impl Walk<'_> {
                 notes.add(format!("old files could not be removed: {e}"));
             }
             self.report.pages += 1;
-            (self.progress)(self.report.pages, &title);
         }
         for note in notes.0 {
             self.note(&title, note);
@@ -555,11 +588,17 @@ impl Walk<'_> {
         if self.stopped() || !self.seen.insert(id.to_owned()) {
             return;
         }
+        self.current = id.to_owned();
         let mut rows = Vec::new();
         let mut defs = Vec::new();
         let result = self.database_inner(id, parent, &mut defs, &mut rows);
         self.settle(id, result);
-        if !self.present(id) {
+        let present = self.present(id);
+        if present {
+            self.found += rows.len() as u32;
+        }
+        self.advance();
+        if !present {
             return;
         }
         for row in rows {
@@ -581,6 +620,7 @@ impl Walk<'_> {
         }
         let object = self.api.get(&format!("databases/{id}"))?;
         let title = convert::plain(&object["title"]);
+        self.current = title.clone();
         let sources = object["data_sources"]
             .as_array()
             .cloned()
@@ -640,7 +680,6 @@ impl Walk<'_> {
                 page,
             )?;
             self.report.pages += 1;
-            (self.progress)(self.report.pages, &title);
         }
         for note in notes.0 {
             self.note(&title, note);
@@ -830,7 +869,7 @@ mod tests {
                 self.dir.path(),
                 &options,
                 &AtomicBool::new(false),
-                &|_, _| {},
+                &|_| {},
             )
         }
 
@@ -1043,14 +1082,9 @@ mod tests {
         };
 
         // Cancelled as soon as the first page is written.
-        let report = run(
-            &api,
-            &home.db,
-            home.dir.path(),
-            &options,
-            &cancel,
-            &|_, _| cancel.store(true, Ordering::Relaxed),
-        );
+        let report = run(&api, &home.db, home.dir.path(), &options, &cancel, &|_| {
+            cancel.store(true, Ordering::Relaxed)
+        });
 
         assert_eq!((report.pages, report.cancelled), (1, true));
         assert_eq!(home.ids(), vec![ROOT]);
@@ -1272,7 +1306,7 @@ mod tests {
             home.dir.path(),
             &options,
             &AtomicBool::new(false),
-            &|_, _| {},
+            &|_| {},
         );
 
         assert_eq!(report.error, None);
@@ -1318,6 +1352,51 @@ mod tests {
                 .starts_with("the contents of a synced_block could not be read"),
             "{:?}",
             report.notes
+        );
+    }
+
+    #[test]
+    fn progress_counts_what_is_done_against_what_has_been_found_so_far() {
+        let home = home();
+        let mut api = tree();
+        database(&mut api);
+        api.on(&format!("blocks/{SUB}/children"), list(json!([
+            { "object": "block", "id": DB, "type": "child_database", "has_children": false, "child_database": { "title": "Tips" } }])));
+        let seen = std::cell::RefCell::new(Vec::new());
+        let roots = vec![Root {
+            id: ROOT.into(),
+            kind: RootKind::Page,
+            title: String::new(),
+            icon: None,
+        }];
+        let options = Options {
+            workspace_id: home.ws.clone(),
+            roots,
+            overwrite_edited: false,
+        };
+
+        run(
+            &api,
+            &home.db,
+            home.dir.path(),
+            &options,
+            &AtomicBool::new(false),
+            &|p: &Progress| {
+                seen.borrow_mut()
+                    .push((p.done, p.found, p.current.to_owned()));
+            },
+        );
+
+        // Root, then its subpage (found with it), then the database inside the subpage, then its two rows.
+        assert_eq!(
+            seen.into_inner(),
+            vec![
+                (1, 2, "Root".to_owned()),
+                (2, 3, "Sub".to_owned()),
+                (3, 5, "Tips".to_owned()),
+                (4, 5, "tar".to_owned()),
+                (5, 5, "empty".to_owned()),
+            ]
         );
     }
 }

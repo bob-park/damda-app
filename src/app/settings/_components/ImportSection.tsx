@@ -168,7 +168,11 @@ export default function ImportSection() {
                 />
               </SettingRow>
               <SettingRow
-                label={isRunning ? t.importer.running(progress?.pages ?? 0) : t.importer.ready(chosen.length)}
+                label={
+                  isRunning
+                    ? t.importer.running(progress?.done ?? 0, progress?.found ?? 0)
+                    : t.importer.ready(chosen.length)
+                }
                 hint={isRunning ? progress?.current : undefined}
               >
                 {isRunning ? (
