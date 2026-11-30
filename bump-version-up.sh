@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bumps the app version (semver X.Y.Z) in every file that carries it.
 # Usage: ./bump-version-up.sh [patch|minor|major]   (default: patch)
-# Run by .github/workflows/bump-version.yml on every merge into develop.
+# Run by .github/workflows/bump-version.yml on every PR merged into main.
 set -euo pipefail
 cd "$(dirname "$0")"
 

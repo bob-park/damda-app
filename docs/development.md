@@ -98,7 +98,7 @@ src-tauri/
    └─ shared/                 # db.rs(열기·마이그레이션), migrations/*.sql, error.rs(AppError)
 
 scripts/                      # 로컬 릴리스 스크립트, latest.json 생성, 테스트
-bump-version-up.sh            # 버전 올림 (GitHub Actions가 develop 머지 때 실행)
+bump-version-up.sh            # 버전 올림 (GitHub Actions가 main 머지 때 실행)
 ```
 
 새 기능을 추가하는 순서와 규칙은 [AGENTS.md](../AGENTS.md)와 [docs/agents/structure.md](agents/structure.md)를 본다.

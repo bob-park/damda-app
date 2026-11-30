@@ -45,4 +45,4 @@
   - `git reset --hard`, `git push --force`, 파일 대량 삭제, 브랜치 삭제
   - 릴리스 스크립트(`scripts/release-*`, `scripts/latest-json.mjs`), `gh release` 명령
   - 배포된 마이그레이션 파일 수정
-- `bump-version-up.sh`는 GitHub Actions가 실행한다(`develop` 머지, `main`으로의 `hotfix/*` 머지). 로컬에서 버전 파일을 직접 고치지 않는다.
+- `bump-version-up.sh`는 GitHub Actions가 실행한다(`main`에 PR이 머지될 때마다). 로컬에서 버전 파일을 직접 고치지 않는다.

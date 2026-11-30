@@ -20,7 +20,7 @@ Find the matching entry in the Map or in "How to use", open that doc, and check 
 
 In the `superpowers` workflow, after every task is done and the whole-branch code review is finished, do this **before** `finishing-a-development-branch`:
 
-1. List the UI files this branch changed: `git diff <base>...HEAD --name-only` (`<base>` is `develop` for `feature/*`, `main` for `hotfix/*`). UI files are `src/**/*.{tsx,css}` and `src/shared/i18n/{en,ko}.ts`.
+1. List the UI files this branch changed: `git diff <base>...HEAD --name-only` (`<base>` is `main`). UI files are `src/**/*.{tsx,css}` and `src/shared/i18n/{en,ko}.ts`.
 2. If any UI file changed, run the `better-interface` skill from `jakubkrehel/skills` (it covers the other `better-*` skills in one ranked report), scoped to the screens and components this branch changed. Don't review screens the branch didn't touch. If the skill isn't installed, stop and tell the user; don't skip the step.
 3. Treat `HIGH` findings like Critical/Important code-review findings: fix them, then rerun the five checks in [testing](docs/agents/testing.md) and recheck light/dark and ko/en. Report the rest as a list; don't fix them.
 4. Never make a design change the plan doesn't contain without asking first. This includes a `HIGH` fix that changes how the UI looks (tokens, colors, layout, copy).
@@ -58,10 +58,10 @@ In the `superpowers` workflow, after every task is done and the whole-branch cod
 - [i18n](docs/agents/libs/i18n.md): `en.ts`/`ko.ts` dictionaries, `useI18n`, native labels, adding a language
 
 ### Workflow
-- [Branch Naming](docs/agents/workflow/branching.md): `main` / `develop` / `feature/*` / `hotfix/*`
+- [Branch Naming](docs/agents/workflow/branching.md): `main` / `feature/*` / `hotfix/*`
 - [Commit Messages](docs/agents/workflow/commit-messages.md): `<prefix>: <subject>`
-- [Pull Requests](docs/agents/workflow/pr.md): base branch, title → version bump
-- [Versioning](docs/agents/workflow/versioning.md): semver, `bump-version-up.sh`, the `develop` workflow
+- [Pull Requests](docs/agents/workflow/pr.md): every PR targets `main`, title → version bump
+- [Versioning](docs/agents/workflow/versioning.md): semver, `bump-version-up.sh`, the bump on every merge into `main`
 - [Release](docs/agents/workflow/release.md): local signed release scripts per OS (`scripts/release-macos.sh`: Developer ID + App Store Connect API key notarization of `.app` and `.dmg`, updater key from the keychain via `scripts/load-updater-key-macos.sh`; `scripts/release-windows.ps1`: updater key from Credential Manager via `scripts/load-updater-key-windows.ps1`), `latest.json`, [updater signing key](docs/agents/workflow/release.md#updater-signing-key) (`yarn tauri signer generate` / `sign`)
 
 ### Ops
