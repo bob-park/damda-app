@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useMemo, useState } from 'react';
 
-import { usePageCreate, usePageMove, usePages } from '@/domain/pages/queries/pages';
+import { usePageCreate, usePageMove, usePageTrash, usePages } from '@/domain/pages/queries/pages';
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
@@ -39,6 +39,8 @@ export default function PageTree() {
     },
   });
   const { movePage } = usePageMove();
+  // The tabs of the trashed pages close when the refetched list no longer has them (App prunes).
+  const { trashPage } = usePageTrash();
 
   // memorize
   const rows = useMemo(() => visibleRows(buildTree(pages), new Set(expandedIds)), [pages, expandedIds]);
@@ -146,6 +148,7 @@ export default function PageTree() {
               onToggle={() => toggleExpanded(node.page.id)}
               onAddChild={() => createPage(node.page.id)}
               onMove={(action) => handleMove(node.page.id, action)}
+              onTrash={() => trashPage(node.page.id)}
               onFocus={() => setFocusedId(node.page.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
               onDragStart={() => setDragId(node.page.id)}

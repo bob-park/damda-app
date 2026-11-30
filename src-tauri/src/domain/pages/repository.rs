@@ -110,3 +110,38 @@ pub fn ancestors(conn: &Connection, id: &str) -> AppResult<Vec<String>> {
         }
     }
 }
+
+/// `id` and every page below it (any depth), trashed or not. Cycles end the walk.
+pub fn subtree(conn: &Connection, id: &str) -> AppResult<Vec<PageMeta>> {
+    let sql = format!(
+        "WITH RECURSIVE tree(id) AS (
+           SELECT ?1
+           UNION
+           SELECT p.id FROM pages p JOIN tree t ON p.parent_id = t.id
+         )
+         SELECT {COLUMNS} FROM pages WHERE id IN (SELECT id FROM tree)"
+    );
+    query(conn, &sql, [id])
+}
+
+/// Trashed pages of `ws_id` that are the top of what one "move to trash" removed: a page whose
+/// parent is not in the trash, or went there at another time. Newest first.
+pub fn list_trash(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
+    let cols = COLUMNS
+        .split(", ")
+        .map(|c| format!("p.{c}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!(
+        "SELECT {cols} FROM pages p LEFT JOIN pages parent ON parent.id = p.parent_id
+         WHERE p.workspace_id = ?1 AND p.trashed_at IS NOT NULL
+           AND (parent.id IS NULL OR parent.trashed_at IS NOT p.trashed_at)
+         ORDER BY p.trashed_at DESC, p.id"
+    );
+    query(conn, &sql, [ws_id])
+}
+
+pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+    Ok(())
+}

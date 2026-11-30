@@ -12,6 +12,9 @@ export interface PagesState {
   activeTabId?: string;
   expandedIds: string[];
   sidebarCollapsed: boolean;
+  /** What the sidebar shows. Not remembered across launches. */
+  sidebarView: 'pages' | 'trash';
+  showSidebar: (view: 'pages' | 'trash') => void;
   outlineCollapsed: boolean;
   openPage: (id: string, newTab?: boolean) => void;
   closeTab: (id: string) => void;

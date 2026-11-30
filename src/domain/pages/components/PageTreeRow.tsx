@@ -29,6 +29,7 @@ interface PageTreeRowProps {
   onToggle: () => void;
   onAddChild: () => void;
   onMove: (action: MoveAction) => void;
+  onTrash: () => void;
   onFocus: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onDragStart: () => void;
@@ -49,6 +50,7 @@ export default function PageTreeRow({
   onToggle,
   onAddChild,
   onMove,
+  onTrash,
   onFocus,
   onKeyDown,
   onDragStart,
@@ -221,6 +223,18 @@ export default function PageTreeRow({
               {t.pages[label]}
             </button>
           ))}
+          <div className="border-divider my-1 border-t" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="hover:bg-subtle cursor-pointer rounded-lg px-2.5 py-1.5 text-left"
+            onClick={() => {
+              setMenuOpen(false);
+              onTrash();
+            }}
+          >
+            {t.pages.moveToTrash}
+          </button>
         </div>
       )}
     </div>

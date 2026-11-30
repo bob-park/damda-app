@@ -77,6 +77,10 @@ pub fn run() {
             pages::commands::set_page_icon,
             pages::commands::save_page_content,
             pages::commands::move_page,
+            pages::commands::trash_page,
+            pages::commands::restore_page,
+            pages::commands::list_trash,
+            pages::commands::purge_page,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

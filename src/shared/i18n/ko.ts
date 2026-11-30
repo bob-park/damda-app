@@ -25,6 +25,7 @@ export const ko: Dict = {
   },
   nav: {
     pages: '페이지',
+    trash: '휴지통',
     settings: '설정',
     label: '탐색',
   },
@@ -47,6 +48,7 @@ export const ko: Dict = {
     nothingOpen: '열린 페이지가 없어요. 사이드바에서 고르거나 새 페이지를 만드세요.',
     closeTab: '탭 닫기',
     rowMenu: '페이지 메뉴',
+    moveToTrash: '휴지통으로 이동',
     moveUp: '위로 이동',
     moveDown: '아래로 이동',
     indent: '들여쓰기',
@@ -60,6 +62,19 @@ export const ko: Dict = {
     title: '목차',
     empty: '이 페이지의 제목이 여기에 표시돼요.',
     toggle: '목차 보이기/숨기기',
+  },
+  trash: {
+    title: '휴지통',
+    empty: '휴지통이 비어 있어요.',
+    restore: '복구',
+    restoreOf: (title: string) => `“${title}” 복구`,
+    deleteForever: '완전히 삭제',
+    deleteOf: (title: string) => `“${title}” 완전히 삭제`,
+    confirmTitle: (title: string) => `“${title}” 페이지를 완전히 삭제할까요?`,
+    confirmBody: '이 페이지와 하위 페이지, 첨부 파일이 이 Mac에서 지워져요. 되돌릴 수 없어요.',
+  },
+  common: {
+    cancel: '취소',
   },
   sync: {
     localOnly: '이 Mac에만 저장됨',

@@ -1,0 +1,70 @@
+import { useEffect, useRef } from 'react';
+
+import { useI18n } from '@/shared/providers/i18n/I18nProvider';
+
+interface ConfirmDialogProps {
+  open: boolean;
+  title: string;
+  body?: string;
+  /** Label of the button that does the irreversible thing. */
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * Asks before something that cannot be undone. A native modal `<dialog>`: focus is trapped,
+ * Escape cancels, and focus starts on Cancel so Enter alone never destroys anything.
+ */
+export default function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCancel }: ConfirmDialogProps) {
+  // ref
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // hooks
+  const { t } = useI18n();
+
+  // useEffect
+  useEffect(() => {
+    const dialog = dialogRef.current;
+
+    if (open && !dialog?.open) {
+      dialog?.showModal();
+    } else if (!open && dialog?.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="confirm-title"
+      className="border-base-300 bg-card text-base-content m-auto w-[340px] rounded-xl border p-5 shadow-lg backdrop:bg-black/30"
+      onCancel={(e) => {
+        e.preventDefault();
+        onCancel();
+      }}
+    >
+      <h2 id="confirm-title" className="font-semibold">
+        {title}
+      </h2>
+      {body && <p className="text-muted mt-1.5">{body}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <button
+          type="button"
+          autoFocus
+          className="bg-subtle cursor-pointer rounded-xl px-3.5 py-2 font-semibold"
+          onClick={onCancel}
+        >
+          {t.common.cancel}
+        </button>
+        <button
+          type="button"
+          className="bg-error/12 text-error cursor-pointer rounded-xl px-3.5 py-2 font-semibold"
+          onClick={onConfirm}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </dialog>
+  );
+}

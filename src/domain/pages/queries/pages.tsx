@@ -4,10 +4,14 @@ import {
   createPage,
   getPage,
   listPages,
+  listTrash,
   movePage,
+  purgePage,
   renamePage,
+  restorePage,
   savePageContent,
   setPageIcon,
+  trashPage,
 } from '@/domain/pages/apis/pages';
 import type { Page, PageMeta } from '@/domain/pages/apis/pages.dto';
 import type { AppError } from '@/shared/api/common.dto';
@@ -149,4 +153,62 @@ export function usePageMove({ onSuccess, onError }: QueryMutationHandle<PageMeta
   });
 
   return { movePage: mutate, isLoading: isPending };
+}
+
+export const trashQueryKey = (workspaceId: string | undefined) => ['pages', 'trash', workspaceId];
+
+/** The trash of the workspace on screen. */
+export function useTrash() {
+  const workspaceId = useStore((s) => s.workspaceId);
+
+  const { data, isLoading } = useQuery<PageMeta[]>({
+    queryKey: trashQueryKey(workspaceId),
+    queryFn: () => listTrash(workspaceId ?? ''),
+    enabled: workspaceId !== undefined,
+  });
+
+  return { pages: data ?? NO_PAGES, isLoading };
+}
+
+/** Trash, restore and purge change both the tree and the trash, so both lists are refetched. */
+function useTrashMutation(
+  key: string,
+  mutationFn: (id: string) => Promise<string[]>,
+  handle: QueryMutationHandle<string[]>,
+) {
+  const queryClient = useQueryClient();
+
+  const { mutate, isPending } = useMutation<string[], AppError, string>({
+    mutationKey: ['pages', key],
+    mutationFn,
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'trash'] });
+
+      handle.onSuccess?.(data);
+    },
+    onError: (err) => {
+      handle.onError?.(err);
+    },
+  });
+
+  return { mutate, isLoading: isPending };
+}
+
+export function usePageTrash(handle: QueryMutationHandle<string[]> = {}) {
+  const { mutate, isLoading } = useTrashMutation('trash', trashPage, handle);
+
+  return { trashPage: mutate, isLoading };
+}
+
+export function usePageRestore(handle: QueryMutationHandle<string[]> = {}) {
+  const { mutate, isLoading } = useTrashMutation('restore', restorePage, handle);
+
+  return { restorePage: mutate, isLoading };
+}
+
+export function usePagePurge(handle: QueryMutationHandle<string[]> = {}) {
+  const { mutate, isLoading } = useTrashMutation('purge', purgePage, handle);
+
+  return { purgePage: mutate, isLoading };
 }

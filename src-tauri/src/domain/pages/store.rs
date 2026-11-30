@@ -54,6 +54,14 @@ pub fn read(root: &Path, id: &str) -> AppResult<Page> {
     Ok(page)
 }
 
+/// Deletes one page file. A file that is already gone is fine.
+pub fn remove(root: &Path, id: &str) -> AppResult<()> {
+    match fs::remove_file(page_path(root, id)?) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
 /// Every readable page. A file that is not `<uuid>.json` or does not parse is skipped with a
 /// warning and left on disk: it may be half-synced, or written by a version we cannot read.
 pub fn read_all(root: &Path) -> AppResult<Vec<Page>> {

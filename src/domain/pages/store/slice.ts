@@ -97,6 +97,13 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
       update((state) => {
         state.expandedIds = [...new Set([...state.expandedIds, ...ids])];
       }, 'expand'),
+    sidebarView: 'pages',
+    // Picking the view that is already showing hides the sidebar; anything else shows that view.
+    showSidebar: (view) =>
+      update((state) => {
+        state.sidebarCollapsed = !state.sidebarCollapsed && state.sidebarView === view;
+        state.sidebarView = view;
+      }, 'showSidebar'),
     toggleSidebar: () =>
       update((state) => {
         state.sidebarCollapsed = !state.sidebarCollapsed;

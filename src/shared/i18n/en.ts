@@ -24,6 +24,7 @@ export const en = {
   },
   nav: {
     pages: 'Pages',
+    trash: 'Trash',
     settings: 'Settings',
     label: 'Navigation',
   },
@@ -46,6 +47,7 @@ export const en = {
     nothingOpen: 'No page is open. Pick one in the sidebar, or create a new page.',
     closeTab: 'Close tab',
     rowMenu: 'Page actions',
+    moveToTrash: 'Move to trash',
     moveUp: 'Move up',
     moveDown: 'Move down',
     indent: 'Indent',
@@ -59,6 +61,19 @@ export const en = {
     title: 'Outline',
     empty: 'Headings on this page appear here.',
     toggle: 'Show or hide the outline',
+  },
+  trash: {
+    title: 'Trash',
+    empty: 'The trash is empty.',
+    restore: 'Restore',
+    restoreOf: (title: string) => `Restore “${title}”`,
+    deleteForever: 'Delete forever',
+    deleteOf: (title: string) => `Delete “${title}” forever`,
+    confirmTitle: (title: string) => `Delete “${title}” forever?`,
+    confirmBody: 'The page, its subpages and their attachments are removed from this Mac. This cannot be undone.',
+  },
+  common: {
+    cancel: 'Cancel',
   },
   sync: {
     localOnly: 'Saved on this Mac only',

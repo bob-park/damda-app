@@ -14,7 +14,8 @@ const BUTTON = 'flex size-8 cursor-pointer items-center justify-center rounded-[
 export default function Rail() {
   // store
   const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
-  const toggleSidebar = useStore((s) => s.toggleSidebar);
+  const sidebarView = useStore((s) => s.sidebarView);
+  const showSidebar = useStore((s) => s.showSidebar);
 
   // hooks
   const { t } = useI18n();
@@ -30,19 +31,26 @@ export default function Rail() {
       data-tauri-drag-region
       className="border-base-300 bg-base-200 flex w-11 shrink-0 flex-col items-center border-r pt-10 pb-2"
     >
-      <button
-        type="button"
-        aria-label={t.nav.pages}
-        aria-pressed={!sidebarCollapsed}
-        title={t.nav.pages}
-        className={cx(BUTTON, {
-          'bg-accent-subtle text-primary': !sidebarCollapsed,
-          'text-muted hover:bg-subtle': sidebarCollapsed,
-        })}
-        onClick={toggleSidebar}
-      >
-        <Icon name="pages" size={18} />
-      </button>
+      {(['pages', 'trash'] as const).map((view) => {
+        const on = !sidebarCollapsed && sidebarView === view;
+
+        return (
+          <button
+            key={view}
+            type="button"
+            aria-label={t.nav[view]}
+            aria-pressed={on}
+            title={t.nav[view]}
+            className={cx(BUTTON, 'mb-1', {
+              'bg-accent-subtle text-primary': on,
+              'text-muted hover:bg-subtle': !on,
+            })}
+            onClick={() => showSidebar(view)}
+          >
+            <Icon name={view} size={18} />
+          </button>
+        );
+      })}
       <div className="flex-1 self-stretch" data-tauri-drag-region />
       {sidebarCollapsed && <SyncStatusRow compact />}
       {status.status === 'ready' && (

@@ -72,3 +72,23 @@ pub fn move_page(
         before_id.as_deref(),
     )
 }
+
+#[tauri::command]
+pub fn trash_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
+    super::trash(&state.db.lock().unwrap(), &state.notes_dir, &id)
+}
+
+#[tauri::command]
+pub fn restore_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
+    super::restore(&state.db.lock().unwrap(), &state.notes_dir, &id)
+}
+
+#[tauri::command]
+pub fn list_trash(state: State<AppState>, workspace_id: String) -> AppResult<Vec<PageMeta>> {
+    super::list_trash(&state.db.lock().unwrap(), &workspace_id)
+}
+
+#[tauri::command]
+pub fn purge_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
+    super::purge(&state.db.lock().unwrap(), &state.notes_dir, &id)
+}

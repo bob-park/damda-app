@@ -218,6 +218,102 @@ pub fn move_to(
     })
 }
 
+/// Rewrites one page file and its index row without touching `updated_at`: trash and restore
+/// are not edits.
+fn rewrite(
+    conn: &Connection,
+    root: &Path,
+    ws_id: &str,
+    id: &str,
+    change: impl FnOnce(&mut Page),
+) -> AppResult<()> {
+    let mut page = store::read(root, id)?;
+    change(&mut page);
+    store::write(root, &page)?;
+    repository::upsert(conn, &page.meta(ws_id))
+}
+
+/// Moves the page and everything below it to the trash. Returns the ids it moved; pages that
+/// were already there keep their own time, so a later restore does not bring them back.
+pub fn trash(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>> {
+    let (ws_id, root) = locate(conn, notes, id)?;
+    if meta_of(conn, id)?.trashed_at.is_some() {
+        return Ok(Vec::new());
+    }
+    let at = now();
+    let mut moved = Vec::new();
+    for page in repository::subtree(conn, id)? {
+        if page.trashed_at.is_none() {
+            rewrite(conn, &root, &ws_id, &page.id, |p| p.trashed_at = Some(at))?;
+            moved.push(page.id);
+        }
+    }
+    Ok(moved)
+}
+
+/// Brings back the page and the pages that went to the trash with it. If its parent is still
+/// in the trash (or gone), the page comes back at the top level, last.
+pub fn restore(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>> {
+    let (ws_id, root) = locate(conn, notes, id)?;
+    let meta = meta_of(conn, id)?;
+    let Some(at) = meta.trashed_at else {
+        return Ok(Vec::new());
+    };
+    let parent_alive = match &meta.parent_id {
+        Some(pid) => repository::get_meta(conn, pid)?.is_some_and(|p| p.trashed_at.is_none()),
+        None => true,
+    };
+    let top_position = repository::siblings(conn, &ws_id, None)?
+        .last()
+        .map_or(0.0, |s| s.position)
+        + 1.0;
+
+    let mut restored = Vec::new();
+    for page in repository::subtree(conn, id)? {
+        if page.trashed_at != Some(at) {
+            continue;
+        }
+        let detach = page.id == id && !parent_alive;
+        rewrite(conn, &root, &ws_id, &page.id, |p| {
+            p.trashed_at = None;
+            if detach {
+                p.parent_id = None;
+                p.position = top_position;
+            }
+        })?;
+        restored.push(page.id);
+    }
+    Ok(restored)
+}
+
+pub fn list_trash(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
+    repository::list_trash(conn, ws_id)
+}
+
+/// Deletes a trashed page and everything below it for good: page files, their attachment
+/// folders, index rows. The only place notes are removed from disk. Returns the deleted ids.
+pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>> {
+    let (_, root) = locate(conn, notes, id)?;
+    if meta_of(conn, id)?.trashed_at.is_none() {
+        return Err(AppError::InvalidInput(
+            "only a page in the trash can be deleted for good".into(),
+        ));
+    }
+    let mut deleted = Vec::new();
+    for page in repository::subtree(conn, id)? {
+        store::remove(&root, &page.id)?;
+        // The page is already gone; a leftover attachment folder is only wasted space.
+        if let Err(e) = std::fs::remove_dir_all(root.join("attachments").join(&page.id))
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!("could not remove the attachments of {}: {e}", page.id);
+        }
+        repository::delete(conn, &page.id)?;
+        deleted.push(page.id);
+    }
+    Ok(deleted)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -641,5 +737,135 @@ mod tests {
         assert_eq!(get(&conn, dir.path(), &b.id).unwrap(), b);
         rename(&conn, dir.path(), &b.id, "In work").unwrap();
         assert_eq!(get(&conn, dir.path(), &b.id).unwrap().title, "In work");
+    }
+
+    #[test]
+    fn trash_hides_the_page_and_its_descendants_from_the_tree() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        let b = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        let c = create(&conn, dir.path(), &w, Some(&b)).unwrap().id;
+        let other = create(&conn, dir.path(), &w, None).unwrap().id;
+
+        let mut ids = trash(&conn, dir.path(), &a).unwrap();
+        ids.sort();
+        let mut expected = vec![a.clone(), b.clone(), c.clone()];
+        expected.sort();
+        assert_eq!(ids, expected);
+        assert_eq!(children(&conn, None), vec![other]);
+        assert!(get(&conn, dir.path(), &c).unwrap().trashed_at.is_some());
+        // The file is still there: the trash is not a delete.
+        assert!(file(dir.path(), &a).exists());
+    }
+
+    #[test]
+    fn restore_brings_back_the_subtree_trashed_together_but_not_an_earlier_trashed_child() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        let b = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        let early = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        trash(&conn, dir.path(), &early).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        trash(&conn, dir.path(), &a).unwrap();
+
+        let mut ids = restore(&conn, dir.path(), &a).unwrap();
+        ids.sort();
+        let mut expected = vec![a.clone(), b.clone()];
+        expected.sort();
+        assert_eq!(ids, expected);
+        assert_eq!(children(&conn, Some(&a)), vec![b]);
+        assert!(get(&conn, dir.path(), &early).unwrap().trashed_at.is_some());
+        let in_trash: Vec<String> = list_trash(&conn, &w)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(in_trash, vec![early]);
+    }
+
+    #[test]
+    fn restore_under_a_trashed_parent_moves_the_page_to_the_top_level() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        let b = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        trash(&conn, dir.path(), &a).unwrap();
+
+        restore(&conn, dir.path(), &b).unwrap();
+        assert_eq!(children(&conn, None), vec![b.clone()]);
+        assert_eq!(get(&conn, dir.path(), &b).unwrap().parent_id, None);
+        assert!(get(&conn, dir.path(), &a).unwrap().trashed_at.is_some());
+    }
+
+    #[test]
+    fn list_trash_shows_only_subtree_roots() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        create(&conn, dir.path(), &w, Some(&a)).unwrap();
+        let other = create(&conn, dir.path(), &w, None).unwrap().id;
+        trash(&conn, dir.path(), &a).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        trash(&conn, dir.path(), &other).unwrap();
+
+        let ids: Vec<String> = list_trash(&conn, &w)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(ids, vec![other, a]);
+    }
+
+    #[test]
+    fn restoring_or_trashing_twice_changes_nothing() {
+        let (conn, dir) = setup();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        assert!(restore(&conn, dir.path(), &a).unwrap().is_empty());
+        trash(&conn, dir.path(), &a).unwrap();
+        let at = get(&conn, dir.path(), &a).unwrap().trashed_at;
+        assert!(trash(&conn, dir.path(), &a).unwrap().is_empty());
+        assert_eq!(get(&conn, dir.path(), &a).unwrap().trashed_at, at);
+    }
+
+    #[test]
+    fn purge_requires_the_page_to_be_in_the_trash() {
+        let (conn, dir) = setup();
+        let a = create(&conn, dir.path(), &ws(dir.path()), None).unwrap().id;
+        assert!(matches!(
+            purge(&conn, dir.path(), &a),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(file(dir.path(), &a).exists());
+    }
+
+    #[test]
+    fn purge_removes_files_and_survives_a_missing_attachment_folder() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        let b = create(&conn, dir.path(), &w, Some(&a)).unwrap().id;
+        let keep = create(&conn, dir.path(), &w, None).unwrap().id;
+        // `a` has attachments, `b` has none: its folder does not exist.
+        let att = ws_dir(dir.path()).join("attachments").join(&a);
+        fs::create_dir_all(&att).unwrap();
+        fs::write(att.join("x.png"), b"png").unwrap();
+        trash(&conn, dir.path(), &a).unwrap();
+
+        let mut ids = purge(&conn, dir.path(), &a).unwrap();
+        ids.sort();
+        let mut expected = vec![a.clone(), b.clone()];
+        expected.sort();
+        assert_eq!(ids, expected);
+        assert!(!file(dir.path(), &a).exists());
+        assert!(!file(dir.path(), &b).exists());
+        assert!(!att.exists());
+        assert!(list_trash(&conn, &w).unwrap().is_empty());
+        assert!(matches!(
+            get(&conn, dir.path(), &a),
+            Err(AppError::NotFound(_))
+        ));
+        assert!(file(dir.path(), &keep).exists());
     }
 }

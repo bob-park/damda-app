@@ -28,3 +28,22 @@ export async function savePageContent({ id, content }: { id: string; content: un
 export async function movePage({ id, parentId, beforeId }: { id: string; parentId?: string; beforeId?: string }) {
   return call<PageMeta>('move_page', { id, parentId, beforeId });
 }
+
+/** Moves the page and its subpages to the trash; returns the ids it moved. */
+export async function trashPage(id: string) {
+  return call<string[]>('trash_page', { id });
+}
+
+export async function restorePage(id: string) {
+  return call<string[]>('restore_page', { id });
+}
+
+/** The top page of each thing that was moved to the trash, newest first. */
+export async function listTrash(workspaceId: string) {
+  return call<PageMeta[]>('list_trash', { workspaceId });
+}
+
+/** Deletes a trashed page and its subpages for good. */
+export async function purgePage(id: string) {
+  return call<string[]>('purge_page', { id });
+}
