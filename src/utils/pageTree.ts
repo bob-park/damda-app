@@ -129,7 +129,10 @@ export function moveTarget(pages: PageMeta[], id: string, action: MoveAction): M
     case 'down':
       return isLast ? undefined : { parentId: idAt(parent), beforeId: idAt(level, 2) };
     case 'indent':
-      return isFirst ? undefined : { parentId: idAt(level, -1), beforeId: undefined };
+      // Under a database a page becomes one of its rows and leaves the tree: not a move.
+      return isFirst || level.siblings[level.index - 1].page.kind === 'database'
+        ? undefined
+        : { parentId: idAt(level, -1), beforeId: undefined };
     case 'outdent':
       return parent ? { parentId: idAt(path.at(-3)), beforeId: idAt(parent, 1) } : undefined;
   }
@@ -150,7 +153,10 @@ export function dropTarget(
   }
 
   if (zone === 'inside') {
-    return { parentId: targetId, beforeId: undefined };
+    // See `moveTarget`: a database takes rows, not pages from the tree.
+    return level.siblings[level.index].page.kind === 'database'
+      ? undefined
+      : { parentId: targetId, beforeId: undefined };
   }
 
   const parentId = idAt(path.at(-2));

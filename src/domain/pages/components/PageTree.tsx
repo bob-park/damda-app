@@ -1,13 +1,24 @@
 import { type KeyboardEvent, useMemo, useState } from 'react';
 
 import { useDatabaseCreate, usePageCreate, usePageMove, usePageTrash, usePages } from '@/domain/pages/queries/pages';
+import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { defaultDatabase } from '@/utils/database';
 import { pageLink } from '@/utils/pageLink';
-import { type DropZone, type MoveAction, buildTree, dropTarget, moveTarget, visibleRows } from '@/utils/pageTree';
+import {
+  type DropZone,
+  type MoveAction,
+  ancestorIds,
+  buildTree,
+  displayTitle,
+  dropTarget,
+  moveTarget,
+  visibleRows,
+} from '@/utils/pageTree';
 
+import NewItemMenu from './NewItemMenu';
 import PageTreeRow from './PageTreeRow';
 
 const focusRow = (id: string) => document.getElementById(`tree-${id}`)?.focus();
@@ -18,6 +29,8 @@ export default function PageTree() {
   const [focusedId, setFocusedId] = useState<string>();
   const [dragId, setDragId] = useState<string>();
   const [drop, setDrop] = useState<{ id: string; zone: DropZone }>();
+  // The page the user asked to move to the trash, until they confirm.
+  const [trashing, setTrashing] = useState<string>();
 
   // store
   const activeTabId = useStore((s) => s.activeTabId);
@@ -137,18 +150,9 @@ export default function PageTree() {
         <span className="flex-1 text-left">{t.nav.search}</span>
         <kbd className="text-[11px]">⌘K</kbd>
       </button>
-      <button
-        type="button"
-        className="text-muted hover:bg-subtle flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5"
-        onClick={() => createPage(undefined)}
-      >
-        <Icon name="plus" size={14} />
-        {t.pages.newPage}
-      </button>
-      <button
-        type="button"
-        className="text-muted hover:bg-subtle flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5"
-        onClick={() =>
+      <NewItemMenu
+        onNewPage={() => createPage(undefined)}
+        onNewDatabase={() =>
           createDatabase({
             database: defaultDatabase(
               { title: t.database.titleProperty, tags: t.database.tagsProperty, view: t.database.views.table },
@@ -156,10 +160,12 @@ export default function PageTree() {
             ),
           })
         }
-      >
-        <Icon name="database" size={14} />
-        {t.database.new}
-      </button>
+      />
+      {/* What follows is the list itself, set apart from the buttons above. */}
+      <div className="border-divider mx-0.5 mt-1 border-t" role="presentation" />
+      <p className="text-muted px-1.5 pt-1 text-[11px] font-semibold" aria-hidden="true">
+        {t.nav.pages}
+      </p>
       {rows.length === 0 && !isLoading ? (
         <p className="text-muted px-1.5 py-1">{t.pages.empty}</p>
       ) : (
@@ -177,7 +183,7 @@ export default function PageTree() {
               onToggle={() => toggleExpanded(node.page.id)}
               onAddChild={() => createPage(node.page.id)}
               onMove={(action) => handleMove(node.page.id, action)}
-              onTrash={() => trashPage(node.page.id)}
+              onTrash={() => setTrashing(node.page.id)}
               onCopyLink={() => {
                 void navigator.clipboard.writeText(pageLink(node.page.id));
               }}
@@ -194,6 +200,22 @@ export default function PageTree() {
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={trashing !== undefined}
+        title={t.pages.confirmTrash(displayTitle(pages.find((p) => p.id === trashing)?.title ?? '', t.pages.untitled))}
+        body={t.pages.confirmTrashBody(
+          trashing ? pages.filter((p) => ancestorIds(pages, p.id).includes(trashing)).length : 0,
+        )}
+        confirmLabel={t.pages.moveToTrash}
+        onCancel={() => setTrashing(undefined)}
+        onConfirm={() => {
+          if (trashing) {
+            trashPage(trashing);
+          }
+
+          setTrashing(undefined);
+        }}
+      />
     </div>
   );
 }

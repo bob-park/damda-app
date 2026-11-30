@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { PageMeta } from '@/domain/pages/apis/pages.dto';
 import { usePagePropertiesPatch, usePageRename, usePageTrash } from '@/domain/pages/queries/pages';
 import PageTags from '@/domain/tags/components/PageTags';
+import ConfirmDialog from '@/shared/components/dialog/ConfirmDialog';
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
@@ -63,6 +64,9 @@ interface CellProps {
 
 /** One value of a row, shown and edited in place, by property type. Used by every view and by the row page. */
 export default function Cell({ row, property, onOptionsChange }: CellProps) {
+  // state
+  const [confirmingTrash, setConfirmingTrash] = useState(false);
+
   // store
   const openPage = useStore((s) => s.openPage);
   const openSearch = useStore((s) => s.openSearch);
@@ -109,11 +113,22 @@ export default function Cell({ row, property, onOptionsChange }: CellProps) {
             type="button"
             aria-label={t.database.trashRow(row.title || t.pages.untitled)}
             title={t.pages.moveToTrash}
-            className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-focus-within/cell:opacity-100 group-hover/cell:opacity-100"
-            onClick={() => trashPage(row.id)}
+            className="text-error hover:bg-error/10 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-focus-within/cell:opacity-100 group-hover/cell:opacity-100"
+            onClick={() => setConfirmingTrash(true)}
           >
             <Icon name="trash" size={12} />
           </button>
+          <ConfirmDialog
+            open={confirmingTrash}
+            title={t.pages.confirmTrash(row.title || t.pages.untitled)}
+            body={t.pages.confirmTrashBody(0)}
+            confirmLabel={t.pages.moveToTrash}
+            onCancel={() => setConfirmingTrash(false)}
+            onConfirm={() => {
+              setConfirmingTrash(false);
+              trashPage(row.id);
+            }}
+          />
         </div>
       );
     case 'tags':

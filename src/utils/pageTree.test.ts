@@ -158,3 +158,18 @@ test('rows of a database are left out of the tree', () => {
     false,
   );
 });
+
+test('a page never moves into a database: its subpages are rows, not pages', () => {
+  // `db` is right above `b`, so indenting `b` would put it under the database.
+  const pages = [
+    page('a', undefined, 1),
+    { ...page('db', undefined, 2), kind: 'database' as const },
+    page('b', undefined, 3),
+  ];
+
+  assert.equal(moveTarget(pages, 'b', 'indent'), undefined);
+  assert.equal(dropTarget(pages, 'b', 'db', 'inside'), undefined);
+  // Beside it is fine.
+  assert.deepEqual(dropTarget(pages, 'b', 'db', 'before'), { parentId: undefined, beforeId: 'db' });
+  assert.deepEqual(moveTarget(pages, 'db', 'indent'), { parentId: 'a', beforeId: undefined });
+});

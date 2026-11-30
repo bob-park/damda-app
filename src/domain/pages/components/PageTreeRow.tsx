@@ -122,7 +122,9 @@ export default function PageTreeRow({
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={active}
       tabIndex={focusable ? 0 : -1}
-      draggable
+      // While its menu is open the row must not start a drag: a press that moves a pixel on a
+      // menu item would become a drag of the row instead of a click on the item.
+      draggable={!menuOpen}
       style={{ paddingLeft: 4 + depth * 14 }}
       className={cx('group relative flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg pr-1', {
         'bg-accent-subtle text-primary font-semibold': active || dropZone === 'inside',
@@ -246,12 +248,13 @@ export default function PageTreeRow({
           <button
             type="button"
             role="menuitem"
-            className="hover:bg-subtle cursor-pointer rounded-lg px-2.5 py-1.5 text-left"
+            className="text-error hover:bg-error/10 flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left"
             onClick={() => {
               setMenuOpen(false);
               onTrash();
             }}
           >
+            <Icon name="trash" size={14} />
             {t.pages.moveToTrash}
           </button>
         </div>

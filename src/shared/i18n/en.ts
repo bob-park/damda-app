@@ -57,6 +57,18 @@ export const en = {
     uploadIcon: 'Upload image',
     linkMissing: 'Page not found',
     moveToTrash: 'Move to trash',
+    confirmTrash: (title: string) => `Move “${title}” to the trash?`,
+    confirmTrashBody: (subpages: number) =>
+      subpages > 0
+        ? `Its ${subpages} ${subpages === 1 ? 'subpage goes' : 'subpages go'} with it. You can bring it back from the trash.`
+        : 'You can bring it back from the trash.',
+    newItem: 'New',
+    newKinds: {
+      page: 'Page',
+      pageHint: 'Free-form text and images',
+      database: 'Database',
+      databaseHint: 'Collect items in a table or board',
+    },
     moveUp: 'Move up',
     moveDown: 'Move down',
     indent: 'Indent',
