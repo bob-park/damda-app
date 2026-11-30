@@ -1,4 +1,4 @@
-import { type MatchRange, findMatches } from '@/utils/findMatches';
+import { type MatchRange, findMatches, startIndex } from '@/utils/findMatches';
 
 import { createExtension } from '@blocknote/core';
 import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from 'prosemirror-state';
@@ -84,7 +84,8 @@ const plugin = new Plugin<FindState>({
       if (meta && 'query' in meta) {
         const matches = collect(tr.doc, meta.query);
 
-        return build(tr.doc, meta.query, matches, matches.length > 0 ? 0 : -1);
+        // From the cursor on, as the page reads: a search opened on selected text stays on it.
+        return build(tr.doc, meta.query, matches, startIndex(matches, tr.selection.from));
       }
 
       if (meta && prev.matches.length > 0) {

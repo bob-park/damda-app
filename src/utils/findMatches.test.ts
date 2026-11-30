@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { findMatches } from './findMatches.ts';
+import { findMatches, startIndex } from './findMatches.ts';
 
 test('finds every occurrence, ignoring case', () => {
   assert.deepEqual(findMatches('Deploy, then deploy again', 'DEPLOY'), [
@@ -35,4 +35,18 @@ test('regex characters in the query are literal', () => {
 
 test('offsets index the original text when lowercasing changes its length', () => {
   assert.deepEqual(findMatches('İ x', 'x'), [{ from: 2, to: 3 }]);
+});
+
+test('starts at the first match at or after a position, else at the first', () => {
+  const matches = [
+    { from: 2, to: 4 },
+    { from: 10, to: 12 },
+    { from: 20, to: 22 },
+  ];
+
+  assert.equal(startIndex(matches, 0), 0);
+  assert.equal(startIndex(matches, 10), 1);
+  assert.equal(startIndex(matches, 11), 2);
+  assert.equal(startIndex(matches, 30), 0);
+  assert.equal(startIndex([], 5), -1);
 });

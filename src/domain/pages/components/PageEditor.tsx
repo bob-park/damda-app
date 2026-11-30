@@ -233,7 +233,8 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
   useEffect(() => {
     // ⌘F finds in this page. `code` as well, for a Korean input source.
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isFind = e.metaKey && !e.shiftKey && !e.altKey && (e.key === 'f' || e.code === 'KeyF');
+      // Not with Control: ⌃⌘F is the system's full-screen shortcut.
+      const isFind = e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'f' || e.code === 'KeyF');
 
       if (!isFind || useStore.getState().search) {
         return;
@@ -371,9 +372,9 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
 
   return (
     <div className="@container flex min-w-0 flex-1">
-      <div ref={scrollerRef} className="relative min-w-0 flex-1 overflow-y-auto select-text">
+      <div ref={scrollerRef} className="relative flex min-w-0 flex-1 flex-col overflow-y-auto select-text">
         <div
-          className="mx-auto w-full max-w-[1100px] px-2 py-10"
+          className="mx-auto w-full max-w-[1100px] shrink-0 px-2 py-10"
           onClickCapture={handleLinkClick}
           onDoubleClick={handleDoubleClick}
         >
@@ -398,7 +399,8 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
             editor.updateBlock(blockId, { props: { language } });
           }}
         />
-        <div className="pointer-events-none sticky bottom-4 flex flex-col items-center gap-2 px-4">
+        {/* `mt-auto`: on a page shorter than the window these still sit at the bottom. */}
+        <div className="pointer-events-none sticky bottom-4 mt-auto flex shrink-0 flex-col items-center gap-2 px-4 pb-4">
           {offer && (
             <button
               type="button"
