@@ -14,7 +14,7 @@ import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { parseRef, toRef } from '@/utils/attachmentRef';
 import { normalizeFenceLanguages } from '@/utils/markdownFences';
-import { buildOutline } from '@/utils/outline';
+import { type OutlineItem, buildOutline } from '@/utils/outline';
 import { linkTarget } from '@/utils/pageLink';
 
 import { syntaxHighlighter } from '@blocknote/code-block';
@@ -120,7 +120,8 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
   const offerRef = useRef<(offer: BookmarkOffer) => void>(() => undefined);
 
   // state
-  const [outline, setOutline] = useState(() => buildOutline(page.content));
+  // Unset until the first edit: until then the outline is read from the editor (see below).
+  const [outline, setOutline] = useState<OutlineItem[]>();
   const [offer, setOffer] = useState<BookmarkOffer>();
 
   // store
@@ -226,6 +227,10 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
   // handle
   const rowMeta = pages.find((item) => item.id === page.id);
   const rowOf = pages.find((item) => item.id === rowMeta?.parentId && item.kind === 'database')?.id;
+
+  // From the editor, not from the stored content: blocks written without ids (a Notion import)
+  // get theirs when the editor opens, and the outline finds a heading by its id.
+  const openedOutline = useMemo(() => buildOutline(editor.document), [editor]);
 
   const handleChange = () => {
     schedule(editor.document);
@@ -373,7 +378,9 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
           </div>
         )}
       </div>
-      {!outlineCollapsed && <OutlinePanel items={outline} scroller={scrollerRef} onSelect={handleOutlineSelect} />}
+      {!outlineCollapsed && (
+        <OutlinePanel items={outline ?? openedOutline} scroller={scrollerRef} onSelect={handleOutlineSelect} />
+      )}
     </div>
   );
 }
