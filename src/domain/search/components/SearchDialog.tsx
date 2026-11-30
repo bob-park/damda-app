@@ -117,7 +117,9 @@ export default function SearchDialog() {
             aria-label={t.search.placeholder}
             placeholder={t.search.placeholder}
             value={text}
-            className="border-divider h-12 shrink-0 border-b bg-transparent px-4 text-[15px] -outline-offset-2 select-text"
+            // Rounded like the dialog's inner corner (12px radius minus its 1px border), so the focus
+            // ring follows the curve instead of being cut off by it.
+            className="border-divider h-12 shrink-0 rounded-t-[11px] border-b bg-transparent px-4 text-[15px] -outline-offset-2 select-text"
             onChange={(e) => {
               setText(e.target.value);
               setActive(0);
