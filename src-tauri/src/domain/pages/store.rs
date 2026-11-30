@@ -1,12 +1,11 @@
-//! Page files under `<root>/pages/<id>.json`. Owns the file layout; no SQL, no `tauri`.
+//! Page files under `<root>/pages/<id>.json`, where `root` is a workspace folder
+//! (`workspaces::store::dir_of`). Owns the file layout; no SQL, no `tauri`.
 
 use crate::domain::pages::model::{Page, is_valid_id};
 use crate::shared::error::{AppError, AppResult};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-
-const FORMAT: &str = "{\"version\":1}\n";
 
 fn pages_dir(root: &Path) -> PathBuf {
     root.join("pages")
@@ -19,13 +18,9 @@ fn page_path(root: &Path, id: &str) -> AppResult<PathBuf> {
     Ok(pages_dir(root).join(format!("{id}.json")))
 }
 
-/// Creates `root`, `pages/` and `format.json` when absent. Safe to call on every start.
+/// Creates `root` and `pages/` when absent. `root` is one workspace's folder.
 pub fn init(root: &Path) -> AppResult<()> {
     fs::create_dir_all(pages_dir(root))?;
-    let format = root.join("format.json");
-    if !format.exists() {
-        fs::write(format, FORMAT)?;
-    }
     Ok(())
 }
 
@@ -179,16 +174,13 @@ mod tests {
     }
 
     #[test]
-    fn init_is_idempotent_and_writes_format_version_1() {
+    fn init_is_idempotent_and_keeps_existing_pages() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("notes");
+        let root = dir.path().join("ws");
         init(&root).unwrap();
         write(&root, &page(ID)).unwrap();
         init(&root).unwrap();
 
-        let format: Value =
-            serde_json::from_slice(&fs::read(root.join("format.json")).unwrap()).unwrap();
-        assert_eq!(format, json!({ "version": 1 }));
         assert_eq!(read_all(&root).unwrap().len(), 1);
     }
 
