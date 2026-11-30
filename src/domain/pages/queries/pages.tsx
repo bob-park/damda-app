@@ -26,12 +26,12 @@ function patchList(queryClient: QueryClient, meta: PageMeta) {
 }
 
 export function usePages() {
-  const { data, isLoading } = useQuery<PageMeta[]>({
+  const { data, isLoading, isSuccess } = useQuery<PageMeta[]>({
     queryKey: PAGES_QUERY_KEY,
     queryFn: listPages,
   });
 
-  return { pages: data ?? NO_PAGES, isLoading };
+  return { pages: data ?? NO_PAGES, isLoading, isSuccess };
 }
 
 /** Loads the file fresh every time a tab opens, and never refetches under the cursor. */

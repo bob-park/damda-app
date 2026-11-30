@@ -32,10 +32,11 @@ export default function TabBar() {
         return;
       }
 
-      if (e.key === 'n') {
+      // `code` as well: with a Korean input source `key` can be the Hangul jamo.
+      if (e.key === 'n' || e.code === 'KeyN') {
         e.preventDefault();
         createPage(undefined);
-      } else if (e.key === 'w' && activeTabId) {
+      } else if ((e.key === 'w' || e.code === 'KeyW') && activeTabId) {
         e.preventDefault();
         closeTab(activeTabId);
       }
@@ -45,6 +46,16 @@ export default function TabBar() {
 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeTabId, closeTab, createPage]);
+
+  useEffect(() => {
+    // With many tabs the list scrolls sideways; keep the active one in view.
+    if (activeTabId) {
+      // The wrapper, so the close button comes along.
+      document
+        .getElementById(`pagetab-${activeTabId}`)
+        ?.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [activeTabId, tabs.length]);
 
   // handle
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -65,7 +76,12 @@ export default function TabBar() {
 
   return (
     <div className="border-base-300 bg-base-200 flex h-9 shrink-0 items-end gap-1 border-b px-2">
-      <div role="tablist" aria-label={t.nav.pages} className="flex min-w-0 items-end gap-1" onKeyDown={handleKeyDown}>
+      <div
+        role="tablist"
+        aria-label={t.nav.pages}
+        className="flex min-w-0 [scrollbar-width:none] items-end gap-1 overflow-x-auto"
+        onKeyDown={handleKeyDown}
+      >
         {tabs.map((id) => {
           const page = pages.find((item) => item.id === id);
           const selected = id === activeTabId;
@@ -73,7 +89,7 @@ export default function TabBar() {
           return (
             <div
               key={id}
-              className={cx('group flex h-7.5 max-w-44 min-w-0 items-center rounded-t-lg border border-b-0 pr-1', {
+              className={cx('group flex h-7.5 max-w-44 shrink-0 items-center rounded-t-lg border border-b-0 pr-1', {
                 'border-base-300 bg-base-100': selected,
                 'text-muted hover:bg-subtle border-transparent': !selected,
               })}
@@ -94,7 +110,9 @@ export default function TabBar() {
                 onClick={() => openPage(id)}
               >
                 {page?.icon && <span aria-hidden="true">{page.icon}</span>}
-                <span className="truncate">{displayTitle(page?.title ?? '', t.pages.untitled)}</span>
+                <span className="truncate" title={displayTitle(page?.title ?? '', t.pages.untitled)}>
+                  {displayTitle(page?.title ?? '', t.pages.untitled)}
+                </span>
               </button>
               <button
                 type="button"
@@ -102,7 +120,7 @@ export default function TabBar() {
                 title={t.pages.closeTab}
                 tabIndex={selected ? 0 : -1}
                 className={cx(
-                  'text-muted hover:bg-subtle flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md',
+                  'text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md',
                   { 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100': !selected },
                 )}
                 onClick={() => closeTab(id)}

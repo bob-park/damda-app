@@ -164,16 +164,16 @@ pub fn move_to(
             } else {
                 // shortcut: renumbers every sibling file; fine below a few thousand siblings,
                 // switch to a string-based order key if folders grow past that.
-                for (n, sibling) in siblings.iter().enumerate() {
-                    let slot = if n < i { n + 1 } else { n + 2 } as f64;
-                    if sibling.position != slot {
-                        let mut page = store::read(root, &sibling.id)?;
-                        page.position = slot;
-                        store::write(root, &page)?;
-                        repository::upsert(conn, &page.meta())?;
-                    }
+                // New slots sit above every current position and are written last sibling
+                // first, so the order is right after each write, even if a later one fails.
+                let base = siblings.last().map_or(0.0, |s| s.position).ceil();
+                for (n, sibling) in siblings.iter().enumerate().rev() {
+                    let mut page = store::read(root, &sibling.id)?;
+                    page.position = base + if n < i { n + 1 } else { n + 2 } as f64;
+                    store::write(root, &page)?;
+                    repository::upsert(conn, &page.meta())?;
                 }
-                (i + 1) as f64
+                base + (i + 1) as f64
             }
         }
     };
@@ -222,7 +222,7 @@ mod tests {
         let child = create(&conn, dir.path(), Some(&a.id)).unwrap();
 
         assert!(model::is_valid_id(&a.id));
-        assert_eq!((a.title.as_str(), a.kind), ("", PageKind::Page));
+        assert_eq!((a.title.as_str(), &a.kind), ("", &PageKind::Page));
         assert_eq!(a.content, json!([]));
         assert!(b.position > a.position);
         assert_eq!(children(&conn, None), vec![a.id.clone(), b.id]);
@@ -417,5 +417,89 @@ mod tests {
 
         reindex(&conn, dir.path()).unwrap();
         assert_eq!(children(&conn, None), vec![b.id]);
+    }
+
+    /// Three top-level pages 1e-7 apart, so inserting between the last two must renumber.
+    fn crowded(conn: &Connection, root: &Path) -> Vec<String> {
+        let mut ids = Vec::new();
+        for n in 0..3 {
+            let mut page = create(conn, root, None).unwrap();
+            page.position = 1.0 + n as f64 * 1e-7;
+            store::write(root, &page).unwrap();
+            ids.push(page.id);
+        }
+        reindex(conn, root).unwrap();
+        ids
+    }
+
+    #[test]
+    fn a_failed_renumber_keeps_the_sibling_order() {
+        // Whichever sibling file cannot be read, the pages that remain keep their order.
+        for broken in 0..3 {
+            let (conn, dir) = setup();
+            let ids = crowded(&conn, dir.path());
+            let x = create(&conn, dir.path(), None).unwrap().id;
+            fs::remove_file(file(dir.path(), &ids[broken])).unwrap();
+
+            assert!(move_to(&conn, dir.path(), &x, None, Some(&ids[2])).is_err());
+            let order: Vec<String> = children(&conn, None)
+                .into_iter()
+                .filter(|id| *id != x)
+                .collect();
+            assert_eq!(order, ids, "sibling {broken} unreadable");
+        }
+    }
+
+    #[test]
+    fn renumbering_places_the_moved_page_before_its_target() {
+        let (conn, dir) = setup();
+        let ids = crowded(&conn, dir.path());
+        let x = create(&conn, dir.path(), None).unwrap().id;
+
+        move_to(&conn, dir.path(), &x, None, Some(&ids[2])).unwrap();
+        let expected = vec![ids[0].clone(), ids[1].clone(), x, ids[2].clone()];
+        assert_eq!(children(&conn, None), expected);
+    }
+
+    #[test]
+    fn a_page_of_an_unknown_kind_is_listed_and_keeps_its_kind() {
+        let (conn, dir) = setup();
+        let a = create(&conn, dir.path(), None).unwrap();
+        let path = file(dir.path(), &a.id);
+        let raw = fs::read_to_string(&path).unwrap();
+        fs::write(
+            &path,
+            raw.replace("\"kind\": \"page\"", "\"kind\": \"whiteboard\""),
+        )
+        .unwrap();
+
+        assert_eq!(reindex(&conn, dir.path()).unwrap(), 1);
+        assert_eq!(children(&conn, None), vec![a.id.clone()]);
+        rename(&conn, dir.path(), &a.id, "Board").unwrap();
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains("\"kind\": \"whiteboard\"")
+        );
+    }
+
+    #[test]
+    fn a_page_can_be_moved_next_to_an_orphan_shown_at_the_top_level() {
+        let (conn, dir) = setup();
+        let a = create(&conn, dir.path(), None).unwrap().id;
+        let mut orphan = create(&conn, dir.path(), None).unwrap();
+        orphan.parent_id = Some("0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b".into());
+        store::write(dir.path(), &orphan).unwrap();
+        reindex(&conn, dir.path()).unwrap();
+        let b = create(&conn, dir.path(), None).unwrap();
+        assert!(b.position > orphan.position);
+
+        move_to(&conn, dir.path(), &b.id, None, Some(&orphan.id)).unwrap();
+        let top: Vec<String> = repository::siblings(&conn, None)
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(top, vec![a, b.id, orphan.id]);
     }
 }

@@ -19,12 +19,15 @@ export default function Rail() {
   const { t } = useI18n();
 
   return (
-    <nav className="border-base-300 bg-base-200 flex w-11 shrink-0 flex-col items-center border-r py-2">
+    <nav
+      aria-label={t.nav.label}
+      className="border-base-300 bg-base-200 flex w-11 shrink-0 flex-col items-center border-r py-2"
+    >
       <button
         type="button"
         aria-label={t.nav.pages}
         aria-pressed={!sidebarCollapsed}
-        title={t.nav.toggleSidebar}
+        title={t.nav.pages}
         className={cx(BUTTON, {
           'bg-accent-subtle text-primary': !sidebarCollapsed,
           'text-muted hover:bg-subtle': sidebarCollapsed,

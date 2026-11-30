@@ -28,15 +28,16 @@ export default function App() {
   useSettingsShortcut();
 
   // queries
-  const { pages, isLoading } = usePages();
+  const { pages, isSuccess } = usePages();
 
   // useEffect
   useEffect(() => {
-    // Restored tabs can point at pages that no longer exist.
-    if (!isLoading) {
+    // Restored tabs can point at pages that no longer exist. Only a list that actually loaded
+    // may close tabs: a failed read must not wipe the restored layout.
+    if (isSuccess) {
       pruneTabs(pages.map((page) => page.id));
     }
-  }, [pages, isLoading, pruneTabs]);
+  }, [pages, isSuccess, pruneTabs]);
 
   useEffect(() => {
     // Keep the open page visible in the tree.
@@ -68,7 +69,12 @@ export default function App() {
         <div className="px-4 pt-4 empty:hidden">
           <ErrorAlert />
         </div>
-        <div id="page-panel" role="tabpanel" className="flex min-h-0 flex-1">
+        <div
+          id="page-panel"
+          role="tabpanel"
+          aria-labelledby={activeTabId ? `pagetab-${activeTabId}` : undefined}
+          className="flex min-h-0 flex-1"
+        >
           {activeTabId ? (
             <PageEditor key={activeTabId} pageId={activeTabId} />
           ) : (

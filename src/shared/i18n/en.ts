@@ -25,7 +25,7 @@ export const en = {
   nav: {
     pages: 'Pages',
     settings: 'Settings',
-    toggleSidebar: 'Show or hide the sidebar',
+    label: 'Navigation',
   },
   pages: {
     untitled: 'Untitled',

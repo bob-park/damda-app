@@ -157,3 +157,8 @@
 .damda-editor .bn-editor {
   font-size: 15px;
 }
+
+/* Two code blocks in a row would otherwise touch and read as one. */
+.damda-editor .bn-block-content[data-content-type='codeBlock'] {
+  margin-block: 4px;
+}

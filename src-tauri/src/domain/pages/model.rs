@@ -3,27 +3,39 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// `Other` keeps a kind written by a newer version, so the page still shows and a rewrite
+/// does not change what it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
 pub enum PageKind {
     Page,
     Database,
+    Other(String),
 }
 
 impl PageKind {
-    pub fn as_str(self) -> &'static str {
+    pub fn as_str(&self) -> &str {
         match self {
             PageKind::Page => "page",
             PageKind::Database => "database",
+            PageKind::Other(kind) => kind,
         }
     }
+}
 
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "page" => Some(PageKind::Page),
-            "database" => Some(PageKind::Database),
-            _ => None,
+impl From<String> for PageKind {
+    fn from(kind: String) -> Self {
+        match kind.as_str() {
+            "page" => PageKind::Page,
+            "database" => PageKind::Database,
+            _ => PageKind::Other(kind),
         }
+    }
+}
+
+impl From<PageKind> for String {
+    fn from(kind: PageKind) -> Self {
+        kind.as_str().to_string()
     }
 }
 
@@ -77,7 +89,7 @@ impl Page {
             parent_id: self.parent_id.clone(),
             title: self.title.clone(),
             icon: self.icon.clone(),
-            kind: self.kind,
+            kind: self.kind.clone(),
             position: self.position,
             created_at: self.created_at,
             updated_at: self.updated_at,

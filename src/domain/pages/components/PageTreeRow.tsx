@@ -1,4 +1,4 @@
-import { type DragEvent, type KeyboardEvent, type MouseEvent, useState } from 'react';
+import { type DragEvent, type KeyboardEvent, type MouseEvent, useRef, useState } from 'react';
 
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -14,7 +14,7 @@ const MOVES = [
   ['outdent', 'outdent'],
 ] as const;
 
-const ACTION = 'text-muted hover:bg-subtle flex size-5 cursor-pointer items-center justify-center rounded-md';
+const ACTION = 'text-muted hover:bg-subtle flex size-6 cursor-pointer items-center justify-center rounded-md';
 
 interface PageTreeRowProps {
   node: TreeNode;
@@ -55,6 +55,9 @@ export default function PageTreeRow({
   onDrop,
   onDragEnd,
 }: PageTreeRowProps) {
+  // ref
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
   // state
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -79,13 +82,34 @@ export default function PageTreeRow({
     onDragOver(ratio < 1 / 3 ? 'before' : ratio > 2 / 3 ? 'after' : 'inside');
   };
 
-  const handleMenuKeyDown = (e: KeyboardEvent) => {
+  /** Closes the menu and puts focus back on its button, so the keyboard keeps its place. */
+  const closeMenu = () => {
+    setMenuOpen(false);
+    menuButtonRef.current?.focus();
+  };
+
+  const handleMenuKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     // Keep the tree's arrow-key handling out of the open menu.
     e.stopPropagation();
 
     if (e.key === 'Escape') {
-      setMenuOpen(false);
+      closeMenu();
+
+      return;
     }
+
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+
+    if (!step) {
+      return;
+    }
+
+    e.preventDefault();
+
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+    const index = items.findIndex((item) => item === document.activeElement);
+
+    items[(index + step + items.length) % items.length]?.focus();
   };
 
   return (
@@ -136,7 +160,9 @@ export default function PageTreeRow({
       <span className="flex w-4 shrink-0 justify-center" aria-hidden="true">
         {page.icon ?? <Icon name="page" size={14} />}
       </span>
-      <span className="min-w-0 flex-1 truncate">{displayTitle(page.title, t.pages.untitled)}</span>
+      <span className="min-w-0 flex-1 truncate" title={displayTitle(page.title, t.pages.untitled)}>
+        {displayTitle(page.title, t.pages.untitled)}
+      </span>
       <span
         className={cx('shrink-0 items-center gap-0.5', {
           flex: menuOpen,
@@ -147,12 +173,20 @@ export default function PageTreeRow({
           type="button"
           tabIndex={focusable ? 0 : -1}
           aria-label={t.pages.rowMenu}
+          ref={menuButtonRef}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           title={t.pages.rowMenu}
           className={ACTION}
           onClick={stop(() => setMenuOpen((open) => !open))}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+
+            // Reached when no move is possible and so no menu item could take focus.
+            if (e.key === 'Escape') {
+              setMenuOpen(false);
+            }
+          }}
         >
           <Icon name="more" size={14} />
         </button>
@@ -190,7 +224,7 @@ export default function PageTreeRow({
               disabled={!canMove(action)}
               className="hover:bg-subtle cursor-pointer rounded-lg px-2.5 py-1.5 text-left disabled:cursor-default disabled:opacity-40"
               onClick={() => {
-                setMenuOpen(false);
+                closeMenu();
                 onMove(action);
               }}
             >

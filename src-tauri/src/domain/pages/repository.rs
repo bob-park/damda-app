@@ -15,8 +15,7 @@ fn from_row(r: &Row) -> rusqlite::Result<PageMeta> {
         parent_id: r.get(1)?,
         title: r.get(2)?,
         icon: r.get(3)?,
-        // An unknown kind can only come from a newer version's file; show it as a plain page.
-        kind: PageKind::parse(&kind).unwrap_or(PageKind::Page),
+        kind: PageKind::from(kind),
         position: r.get(5)?,
         created_at: r.get(6)?,
         updated_at: r.get(7)?,
@@ -71,9 +70,15 @@ pub fn get_meta(conn: &Connection, id: &str) -> AppResult<Option<PageMeta>> {
     Ok(conn.query_row(&sql, [id], from_row).optional()?)
 }
 
-/// Every child of `parent_id` (`None` = top level), trashed ones included, ordered by position.
+/// Every child of `parent_id`, trashed ones included, ordered by position. `None` is the top
+/// level as the tree shows it: pages without a parent, and orphans whose parent is not indexed.
 pub fn siblings(conn: &Connection, parent_id: Option<&str>) -> AppResult<Vec<PageMeta>> {
-    let sql = format!("SELECT {COLUMNS} FROM pages WHERE parent_id IS ?1 ORDER BY position, id");
+    let sql = format!(
+        "SELECT {COLUMNS} FROM pages
+         WHERE parent_id IS ?1
+            OR (?1 IS NULL AND parent_id NOT IN (SELECT id FROM pages))
+         ORDER BY position, id"
+    );
     query(conn, &sql, [parent_id])
 }
 

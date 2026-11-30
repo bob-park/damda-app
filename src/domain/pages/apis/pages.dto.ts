@@ -1,5 +1,6 @@
 /** Mirrors the serde output of `src-tauri/src/domain/pages/model.rs`. Rust `None` is an absent key. */
-export type PageKind = 'page' | 'database';
+/** A newer app version may write a kind this one does not know; it arrives as is. */
+export type PageKind = 'page' | 'database' | (string & {});
 
 export interface PageMeta {
   id: string;

@@ -71,7 +71,7 @@ export default function PageTitle({ page, onEnter }: { page: Page; onEnter: () =
         aria-label={t.pages.title}
         value={title}
         placeholder={t.pages.untitled}
-        className="placeholder:text-muted w-full bg-transparent text-[32px] leading-tight font-bold outline-none"
+        className="placeholder:text-muted w-full rounded-lg bg-transparent text-[32px] leading-tight font-bold"
         onChange={(e) => {
           setTitle(e.target.value);
           schedule(e.target.value);

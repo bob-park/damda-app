@@ -26,7 +26,7 @@ export const ko: Dict = {
   nav: {
     pages: '페이지',
     settings: '설정',
-    toggleSidebar: '사이드바 보이기/숨기기',
+    label: '탐색',
   },
   pages: {
     untitled: '제목 없음',
@@ -53,7 +53,7 @@ export const ko: Dict = {
     toggle: '목차 보이기/숨기기',
   },
   sync: {
-    localOnly: '로컬에만 저장 중',
+    localOnly: '이 Mac에만 저장됨',
   },
   errors: {
     INVALID_INPUT: '허용되지 않는 값이에요.',
