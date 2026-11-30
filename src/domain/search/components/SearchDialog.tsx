@@ -126,10 +126,7 @@ export default function SearchDialog() {
                 const on = tagIds.includes(tag.id);
 
                 return (
-                  <span
-                    key={tag.id}
-                    className={cx('rounded-md', { 'outline-primary outline-2': on, 'opacity-60': !on })}
-                  >
+                  <span key={tag.id} className={cx('rounded-md', { 'outline-primary outline-2': on })}>
                     <TagChip
                       tag={tag}
                       label={on ? t.search.tagOn(tag.name) : t.search.tagOff(tag.name)}
@@ -163,7 +160,12 @@ export default function SearchDialog() {
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{displayTitle(hit.page.title, t.pages.untitled)}</span>
-                  {hit.snippet && <span className="text-muted truncate text-[12px]">{hit.snippet}</span>}
+                  {hit.snippet && (
+                    // Muted text falls under 4.5:1 on the selected row's tint.
+                    <span className={cx('truncate text-[12px]', i === index ? 'text-base-content' : 'text-muted')}>
+                      {hit.snippet}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
