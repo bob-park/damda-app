@@ -31,12 +31,13 @@ import {
 import { listen } from '@tauri-apps/api/event';
 
 import CodeLanguageMenu from './CodeLanguageMenu';
+import FindBar from './FindBar';
 import OutlinePanel from './OutlinePanel';
 import PageTitle from './PageTitle';
 import { damdaSlashItems } from './blocks/slashItems';
 import RowProperties from './database/RowProperties';
 import { codeBlock, schema } from './editorSchema';
-import { findExtension } from './findExtension';
+import { findExtension, setFindQuery } from './findExtension';
 
 const SAVE_DELAY_MS = 1000;
 /** How long the "make it a bookmark" offer stays after a web address is pasted. */
@@ -124,6 +125,8 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
   // Unset until the first edit: until then the outline is read from the editor (see below).
   const [outline, setOutline] = useState<OutlineItem[]>();
   const [offer, setOffer] = useState<BookmarkOffer>();
+  // The find bar's focus tick (see `FindBar`); unset while the bar is closed.
+  const [find, setFind] = useState<number>();
 
   // store
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
@@ -224,6 +227,34 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
 
     return () => clearTimeout(timer);
   }, [offer]);
+
+  const findOpen = find !== undefined;
+
+  useEffect(() => {
+    // ⌘F finds in this page. `code` as well, for a Korean input source.
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const isFind = e.metaKey && !e.shiftKey && !e.altKey && (e.key === 'f' || e.code === 'KeyF');
+
+      if (!isFind || useStore.getState().search) {
+        return;
+      }
+
+      e.preventDefault();
+
+      const selected = editor.getSelectedText();
+
+      // The bar opens on what is selected, when that is a word or a phrase.
+      if (!findOpen && selected.trim() !== '' && !selected.includes('\n')) {
+        setFindQuery(editor, selected);
+      }
+
+      setFind((tick) => (tick ?? 0) + 1);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [editor, findOpen]);
 
   // handle
   const rowMeta = pages.find((item) => item.id === page.id);
@@ -367,8 +398,8 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
             editor.updateBlock(blockId, { props: { language } });
           }}
         />
-        {offer && (
-          <div className="pointer-events-none sticky bottom-4 flex justify-center">
+        <div className="pointer-events-none sticky bottom-4 flex flex-col items-center gap-2 px-4">
+          {offer && (
             <button
               type="button"
               className="border-base-300 bg-card text-primary motion-safe:animate-pop pointer-events-auto cursor-pointer rounded-xl border px-3.5 py-2 font-semibold shadow-lg select-none"
@@ -376,8 +407,9 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
             >
               {t.editor.makeBookmark}
             </button>
-          </div>
-        )}
+          )}
+          {findOpen && <FindBar editor={editor} focusTick={find} onClose={() => setFind(undefined)} />}
+        </div>
       </div>
       {!outlineCollapsed && (
         <OutlinePanel items={outline ?? openedOutline} scroller={scrollerRef} onSelect={handleOutlineSelect} />

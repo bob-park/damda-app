@@ -91,6 +91,11 @@ export const en = {
     bookmarkUrl: 'Paste a web address and press Enter',
     copy: 'Copy',
     copied: 'Copied',
+    find: 'Find in page',
+    findPrevious: 'Previous match',
+    findNext: 'Next match',
+    findClose: 'Close find',
+    findNone: 'No results',
   },
   outline: {
     resize: 'Resize the outline (double-click to reset)',

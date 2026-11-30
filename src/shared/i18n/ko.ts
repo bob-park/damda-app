@@ -92,6 +92,11 @@ export const ko: Dict = {
     bookmarkUrl: '웹 주소를 붙여넣고 Enter를 누르세요',
     copy: '복사',
     copied: '복사됨',
+    find: '페이지에서 찾기',
+    findPrevious: '이전 결과',
+    findNext: '다음 결과',
+    findClose: '찾기 닫기',
+    findNone: '결과 없음',
   },
   outline: {
     resize: '목차 너비 조절 (두 번 누르면 원래대로)',
