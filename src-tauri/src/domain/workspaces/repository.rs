@@ -43,6 +43,11 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Option<Workspace>> {
 
 /// Removes the workspace row and every index row of its pages.
 pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute(
+        "DELETE FROM page_tags WHERE page_id IN (SELECT id FROM pages WHERE workspace_id = ?1)",
+        [id],
+    )?;
+    conn.execute("DELETE FROM tags WHERE workspace_id = ?1", [id])?;
     conn.execute("DELETE FROM pages WHERE workspace_id = ?1", [id])?;
     conn.execute("DELETE FROM workspaces WHERE id = ?1", [id])?;
     Ok(())

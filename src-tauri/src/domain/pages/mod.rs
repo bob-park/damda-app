@@ -30,6 +30,10 @@ fn now() -> i64 {
 }
 
 /// The indexed page, or `NotFound`.
+pub fn get_meta(conn: &Connection, id: &str) -> AppResult<PageMeta> {
+    meta_of(conn, id)
+}
+
 fn meta_of(conn: &Connection, id: &str) -> AppResult<PageMeta> {
     repository::get_meta(conn, id)?.ok_or_else(|| AppError::NotFound(format!("page {id}")))
 }
@@ -122,6 +126,7 @@ pub fn create(
         updated_at: at,
         trashed_at: None,
         cover: None,
+        tags: Vec::new(),
         content: serde_json::Value::Array(Vec::new()),
         extra: serde_json::Map::new(),
     };
@@ -289,6 +294,23 @@ pub fn restore(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<Strin
 
 pub fn list_trash(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
     repository::list_trash(conn, ws_id)
+}
+
+/// Replaces the page's tag ids as given; the caller decides which ids are valid. `touch` says
+/// whether this counts as an edit of the page (the user tagging it) or not (a tag being deleted).
+pub fn set_tags(
+    conn: &Connection,
+    notes: &Path,
+    id: &str,
+    tags: Vec<String>,
+    touch: bool,
+) -> AppResult<PageMeta> {
+    if touch {
+        return mutate(conn, notes, id, |p| p.tags = tags);
+    }
+    let (ws_id, root) = locate(conn, notes, id)?;
+    rewrite(conn, &root, &ws_id, id, |p| p.tags = tags)?;
+    meta_of(conn, id)
 }
 
 /// The cover is one of the page's own attachments, named by its stored file name.

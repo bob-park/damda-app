@@ -2,4 +2,5 @@
 
 pub mod pages;
 pub mod settings;
+pub mod tags;
 pub mod workspaces;

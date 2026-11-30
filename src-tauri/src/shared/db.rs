@@ -9,6 +9,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_init.sql"),
     include_str!("migrations/0002_pages.sql"),
     include_str!("migrations/0003_workspaces.sql"),
+    include_str!("migrations/0004_tags.sql"),
 ];
 
 pub fn open(path: &Path) -> AppResult<Connection> {

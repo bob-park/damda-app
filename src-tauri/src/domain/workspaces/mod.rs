@@ -8,7 +8,7 @@ pub mod store;
 
 pub use model::Workspace;
 
-use crate::domain::pages;
+use crate::domain::{pages, tags};
 use crate::shared::error::{AppError, AppResult};
 use rusqlite::Connection;
 use std::path::Path;
@@ -84,6 +84,7 @@ pub fn reindex_all(conn: &Connection, notes: &Path) -> AppResult<()> {
     let on_disk = store::read_all(notes)?;
     for ws in &on_disk {
         repository::upsert(conn, ws)?;
+        tags::reindex(conn, notes, &ws.id)?;
         pages::reindex(conn, notes, &ws.id)?;
     }
     for indexed in repository::list(conn)? {

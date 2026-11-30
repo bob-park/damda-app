@@ -21,13 +21,27 @@ fn from_row(r: &Row) -> rusqlite::Result<PageMeta> {
         created_at: r.get(8)?,
         updated_at: r.get(9)?,
         trashed_at: r.get(10)?,
+        tags: Vec::new(),
     })
+}
+
+/// The tag ids of one page, in the order they were added.
+fn tags_of(conn: &Connection, page_id: &str) -> AppResult<Vec<String>> {
+    let mut stmt =
+        conn.prepare("SELECT tag_id FROM page_tags WHERE page_id = ?1 ORDER BY position")?;
+    let rows = stmt.query_map([page_id], |r| r.get(0))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 fn query(conn: &Connection, sql: &str, params: impl rusqlite::Params) -> AppResult<Vec<PageMeta>> {
     let mut stmt = conn.prepare(sql)?;
-    let rows = stmt.query_map(params, from_row)?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    let mut pages = stmt
+        .query_map(params, from_row)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for page in &mut pages {
+        page.tags = tags_of(conn, &page.id)?;
+    }
+    Ok(pages)
 }
 
 pub fn upsert(conn: &Connection, p: &PageMeta) -> AppResult<()> {
@@ -43,6 +57,13 @@ pub fn upsert(conn: &Connection, p: &PageMeta) -> AppResult<()> {
             p.created_at, p.updated_at, p.trashed_at
         ],
     )?;
+    conn.execute("DELETE FROM page_tags WHERE page_id = ?1", [&p.id])?;
+    for (position, tag_id) in p.tags.iter().enumerate() {
+        conn.execute(
+            "INSERT OR IGNORE INTO page_tags (page_id, tag_id, position) VALUES (?1, ?2, ?3)",
+            params![p.id, tag_id, position as i64],
+        )?;
+    }
     Ok(())
 }
 
@@ -53,7 +74,7 @@ pub fn delete_missing(conn: &Connection, ws_id: &str, keep: &HashSet<&str>) -> A
         .query_map([ws_id], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for id in ids.iter().filter(|id| !keep.contains(id.as_str())) {
-        conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+        delete(conn, id)?;
     }
     Ok(())
 }
@@ -69,7 +90,7 @@ pub fn list(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
 
 pub fn get_meta(conn: &Connection, id: &str) -> AppResult<Option<PageMeta>> {
     let sql = format!("SELECT {COLUMNS} FROM pages WHERE id = ?1");
-    Ok(conn.query_row(&sql, [id], from_row).optional()?)
+    Ok(query(conn, &sql, [id])?.pop())
 }
 
 /// Every child of `parent_id` in `ws_id`, trashed ones included, ordered by position. `None` is
@@ -142,6 +163,7 @@ pub fn list_trash(conn: &Connection, ws_id: &str) -> AppResult<Vec<PageMeta>> {
 }
 
 pub fn delete(conn: &Connection, id: &str) -> AppResult<()> {
+    conn.execute("DELETE FROM page_tags WHERE page_id = ?1", [id])?;
     conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
     Ok(())
 }

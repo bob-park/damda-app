@@ -225,7 +225,7 @@ function LoadedEditor({ page }: { page: Page }) {
           onClickCapture={handleLinkClick}
           onDoubleClick={handleDoubleClick}
         >
-          <PageTitle page={page} onEnter={() => editor.focus()} />
+          <PageTitle page={page} onEnter={() => editor.focus()} onPickTag={() => undefined} />
           <BlockNoteView
             editor={editor}
             theme={theme}

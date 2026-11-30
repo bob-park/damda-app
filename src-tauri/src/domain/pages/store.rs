@@ -103,6 +103,7 @@ mod tests {
             updated_at: 1_700_000_000_001,
             trashed_at: None,
             cover: None,
+            tags: Vec::new(),
             content: json!([{ "type": "paragraph" }]),
             extra: serde_json::Map::new(),
         }

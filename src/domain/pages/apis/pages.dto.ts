@@ -15,6 +15,8 @@ export interface PageMeta {
   trashedAt?: number;
   /** File name of one of this page's attachments. */
   cover?: string;
+  /** Tag ids, in the order they were added. */
+  tags: string[];
 }
 
 export interface Page extends PageMeta {

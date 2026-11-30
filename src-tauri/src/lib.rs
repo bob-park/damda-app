@@ -3,7 +3,7 @@ mod domain;
 mod shared;
 
 use app::state::AppState;
-use domain::{pages, settings, workspaces};
+use domain::{pages, settings, tags, workspaces};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -84,6 +84,11 @@ pub fn run() {
             pages::commands::list_trash,
             pages::commands::purge_page,
             pages::commands::set_page_cover,
+            tags::commands::list_tags,
+            tags::commands::create_tag,
+            tags::commands::update_tag,
+            tags::commands::delete_tag,
+            tags::commands::set_page_tags,
             pages::commands::save_attachment,
             pages::commands::attachment_path,
             pages::commands::open_attachment,

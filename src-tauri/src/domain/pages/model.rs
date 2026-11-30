@@ -60,6 +60,10 @@ pub struct Page {
     /// File name of one of this page's attachments, shown as the cover image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover: Option<String>,
+    /// Ids of this page's tags, in the order they were added. An id the tag list does not
+    /// know (deleted elsewhere, or not synced yet) is kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// BlockNote block array; `[]` when empty.
     pub content: serde_json::Value,
     /// Fields this version does not know. Kept so a rewrite never drops another version's data.
@@ -87,6 +91,7 @@ pub struct PageMeta {
     pub trashed_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover: Option<String>,
+    pub tags: Vec<String>,
 }
 
 impl Page {
@@ -103,6 +108,7 @@ impl Page {
             updated_at: self.updated_at,
             trashed_at: self.trashed_at,
             cover: self.cover.clone(),
+            tags: self.tags.clone(),
         }
     }
 }

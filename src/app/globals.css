@@ -91,6 +91,25 @@
   --vee-subtle: rgba(148, 151, 169, 0.08);
   --vee-muted: #686b82;
   --vee-accent-subtle: rgba(133, 91, 251, 0.16);
+  /* Tag chips: background and text per color name, each pair at 4.5:1 or better. */
+  --tag-gray-bg: #ebebef;
+  --tag-gray-fg: #4a4c5e;
+  --tag-brown-bg: #eee0da;
+  --tag-brown-fg: #6b4433;
+  --tag-orange-bg: #fadec9;
+  --tag-orange-fg: #8a4a12;
+  --tag-yellow-bg: #fbf3db;
+  --tag-yellow-fg: #7a5b00;
+  --tag-green-bg: #ddedea;
+  --tag-green-fg: #1f5c4d;
+  --tag-blue-bg: #ddebf1;
+  --tag-blue-fg: #0b5a80;
+  --tag-purple-bg: #eae4f2;
+  --tag-purple-fg: #5a3a96;
+  --tag-pink-bg: #f4dfeb;
+  --tag-pink-fg: #99205f;
+  --tag-red-bg: #fbe4e4;
+  --tag-red-fg: #a32a2a;
 }
 
 [data-theme='dark'] {
@@ -99,6 +118,24 @@
   --vee-subtle: rgba(148, 151, 169, 0.12);
   --vee-muted: #9497a9;
   --vee-accent-subtle: rgba(133, 91, 251, 0.24);
+  --tag-gray-bg: #34353f;
+  --tag-gray-fg: #d3d4de;
+  --tag-brown-bg: #4a342b;
+  --tag-brown-fg: #e6c3b3;
+  --tag-orange-bg: #4f3320;
+  --tag-orange-fg: #f5c08f;
+  --tag-yellow-bg: #4a3f1a;
+  --tag-yellow-fg: #f0d77a;
+  --tag-green-bg: #243d37;
+  --tag-green-fg: #9fd9c8;
+  --tag-blue-bg: #1f3a48;
+  --tag-blue-fg: #9fd0ea;
+  --tag-purple-bg: #372d52;
+  --tag-purple-fg: #cbb8f5;
+  --tag-pink-bg: #4a2a3d;
+  --tag-pink-fg: #f0a8cf;
+  --tag-red-bg: #4d2a2a;
+  --tag-red-fg: #f5a8a8;
 }
 
 @theme inline {
