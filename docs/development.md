@@ -112,7 +112,8 @@ bump-version-up.sh            # 버전 올림 (GitHub Actions가 develop 머지 
 이 폴더 안의 구성:
 
 - `app.db`: 설정과 페이지 색인(SQLite). 색인은 앱을 켤 때 노트 파일에서 다시 만든다.
-- `notes/`: 노트 원본. `format.json`(형식 버전)과 `pages/<id>.json`(페이지 하나당 파일 하나). 노트만 남기고 초기화하려면 `app.db`만 지운다.
+- `notes/`: 노트 원본. `format.json`(형식 버전 2)과 `workspaces/<워크스페이스 id>/` 아래의 `workspace.json`, `pages/<id>.json`(페이지 하나당 파일 하나), `attachments/<페이지 id>/`(첨부), `tags.json`(태그 목록). 노트만 남기고 초기화하려면 `app.db`만 지운다.
+- `notes.bak-before-workspaces/`: 1편 형식의 노트를 워크스페이스 구조로 옮기기 전에 남긴 사본(개발 중 한 번 만든 것). 확인 후 지워도 된다.
 
 열린 탭과 사이드바 상태는 웹뷰의 `localStorage`(`damda.workspace`)에 있다.
 

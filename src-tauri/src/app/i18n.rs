@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager};
 
 pub struct Labels {
     pub open: &'static str,
+    pub new_page: &'static str,
     pub settings: &'static str,
     pub settings_menu: &'static str,
     pub check_update: &'static str,
@@ -33,6 +34,7 @@ pub fn labels(locale: &str) -> Labels {
     if locale == "ko" {
         Labels {
             open: "열기",
+            new_page: "새 페이지",
             settings: "설정",
             settings_menu: "설정…",
             check_update: "업데이트 확인",
@@ -43,6 +45,7 @@ pub fn labels(locale: &str) -> Labels {
     } else {
         Labels {
             open: "Open",
+            new_page: "New Page",
             settings: "Settings",
             settings_menu: "Settings…",
             check_update: "Check for Updates",

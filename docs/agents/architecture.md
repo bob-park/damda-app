@@ -24,7 +24,7 @@ component
   → domain/<name>/commands.rs   #[tauri::command], thin: lock state, call domain API
   → domain/<name>/mod.rs        public domain API: validation + rules
   → domain/<name>/repository.rs SQL for this domain's tables
-  → domain/pages/store.rs       page files (`<notes_dir>/pages/<id>.json`), the source of truth for notes
+  → domain/pages/store.rs       page files (`<notes_dir>/workspaces/<ws>/pages/<id>.json`), the source of truth for notes
   → shared/db.rs                Connection (opened + migrated at startup)
 ```
 
@@ -45,14 +45,27 @@ Dependencies point one way: `commands → domain core → shared`. The app shell
 ## State
 
 - `AppState { db: Mutex<Connection>, notes_dir: PathBuf }` (`app/state.rs`) — one connection, locked per command, and the root of the page files.
-- **Notes live in files, not in SQLite.** `<notes_dir>/pages/<id>.json` holds one page each; the `pages` table in `app.db` is an index that `pages::reindex` rebuilds from the files. Every mutation writes the file first, then the index. Never put SQLite files in `notes_dir`.
+- **Notes live in files, not in SQLite.** Layout of `notes_dir` (format 2, `format.json`):
+
+  ```text
+  workspaces/<ws_id>/workspace.json        name, position
+  workspaces/<ws_id>/pages/<id>.json       one page: meta, tag ids, cover, BlockNote content
+  workspaces/<ws_id>/attachments/<page_id>/<uuid>.<ext>
+  workspaces/<ws_id>/tags.json             the workspace's tag list
+  ```
+
+  `app.db` holds only indexes of these (`workspaces`, `pages`, `tags`, `page_tags`, the FTS5 table `page_text`); `workspaces::reindex_all` rebuilds all of them at startup. Every mutation writes the file first, then the index. Never put SQLite files in `notes_dir`.
+- **A page is addressed by id.** Commands look up its workspace in the index (`pages::locate`); only `list_*`, `create_page`, `create_tag` and `search_pages` take a `workspaceId`. Pages, tags, trash and search never cross workspaces.
+- **Nothing is deleted from disk except by `pages::purge`** (trash → "Delete forever", confirmed in the UI) and `workspaces::delete` (empty workspaces only). `workspaces::store::init` migrates the format-1 folder by moving files.
+- **Attachments** are referenced from content as `attachment://<page_id>/<file>` (`src/utils/attachmentRef.ts`), never by path. The webview loads them through the asset protocol (scope `$APPDATA/notes/**/attachments/**`); files and links are opened by Rust commands (`open_attachment`, `open_external`) that validate what they are given.
+- **Search** (`domain/search`): `page_text` is a trigram FTS5 table fed by every page write; queries under three characters fall back to `LIKE`. The query is always one quoted phrase, never FTS syntax.
 - `UpdateState` (`app/updater.rs`) — update status and the downloaded bundle, in memory.
 - Each **window is a separate JS context**: React Query caches and Zustand stores are per window. Cross-window changes are broadcast as Tauri events ([react-query](./libs/react-query.md#multiple-windows)).
 
 ## Startup (`lib.rs` → `setup`)
 
 1. Plugins: single-instance (must be first; a second launch calls `show_main`), log, autostart, updater.
-2. Open + migrate `app.db` in the app data dir. `notes_dir` = `<app data dir>/notes`: `pages::store::init`, then `pages::reindex` so the index matches the files → `manage(AppState)`.
+2. Open + migrate `app.db` in the app data dir. `notes_dir` = `<app data dir>/notes`: `workspaces::store::init` (creates or migrates the layout, ensures one workspace), then `workspaces::reindex_all` so the indexes match the files → `manage(AppState)`.
 3. macOS app menu (needs `AppState` for its localized labels — keep it after `manage`).
 4. Build windows. They are `create: false` in `tauri.conf.json` so no webview can call a command before state exists.
 5. Tray, then the periodic updater thread.
@@ -65,6 +78,8 @@ Dependencies point one way: `commands → domain core → shared`. The app shell
 | `settings` | `src/app/settings/SettingsApp.tsx` | `Cmd+,` app menu (macOS), `Ctrl+,` keydown (`useSettingsShortcut`), tray "Settings" |
 
 Both windows use `titleBarStyle: Overlay` + `hiddenTitle`: there is no title bar, the traffic lights sit over the page, and the page marks its own drag areas with `data-tauri-drag-region` (rail, the strip above the page tree, the tab bar's empty space; the title row in Settings). This needs `core:window:allow-start-dragging` in `capabilities/default.json`. When the sidebar is collapsed the tab bar starts right of the traffic lights.
+
+The tray's "New Page" shows the main window and emits `pages://new`; `TabBar` creates the page in the workspace on screen.
 
 The rail shows an update button when `update://status` is `ready`; it opens Settings on the Updates tab (`open_settings { tab }` → `settings://opened` payload).
 

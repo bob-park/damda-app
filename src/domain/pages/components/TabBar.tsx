@@ -6,6 +6,7 @@ import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { displayTitle } from '@/utils/pageTree';
 
+import { listen } from '@tauri-apps/api/event';
 import cx from 'classnames';
 
 import PageIcon from './PageIcon';
@@ -59,6 +60,15 @@ export default function TabBar() {
         ?.parentElement?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }, [activeTabId, tabs.length]);
+
+  useEffect(() => {
+    // The tray's "New Page".
+    const unlisten = listen('pages://new', () => createPage(undefined));
+
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, [createPage]);
 
   // handle
   const handleKeyDown = (e: KeyboardEvent) => {

@@ -20,6 +20,10 @@ related:
 | DB | SQLite via `rusqlite` (`bundled`) | `src-tauri/Cargo.toml` |
 | Errors | `thiserror` | `src-tauri/Cargo.toml` |
 | Page ids | `uuid` 1 (`v4`) | `src-tauri/Cargo.toml` |
+| Open files / links | `tauri-plugin-opener` 2, called from Rust only (`open_attachment`, `open_external`) | `src-tauri/Cargo.toml` |
+| Link previews | `reqwest` 0.13 (`rustls`), public http(s) hosts only | `src-tauri/Cargo.toml` |
+| Attachments in the webview | Tauri `protocol-asset` feature + `app.security.assetProtocol` scope | `src-tauri/Cargo.toml`, `tauri.conf.json` |
+| Search | SQLite FTS5, `trigram` tokenizer (bundled SQLite) | — |
 | OS locale | `sys-locale` (native tray/menu labels) | `src-tauri/Cargo.toml` |
 | UI | React 19, TypeScript 6, Vite 8 | `package.json` |
 | Styling | Tailwind CSS 4 (`@tailwindcss/vite`) + daisyUI 5, `classnames` | `package.json` |

@@ -32,7 +32,7 @@ src/
 │   └── store/                # Zustand slice (slice.ts + <name>.state.ts), or .gitkeep
 ├── shared/
 │   ├── api/                  # call<T>() + AppError
-│   ├── components/           # cross-domain UI (settings/*, theme/*, i18n/*, icon/Icon, error/ErrorAlert, queries/RQProvider)
+│   ├── components/           # cross-domain UI (settings/*, theme/*, i18n/*, icon/Icon, menu/menuKeys, dialog/ConfirmDialog, error/ErrorAlert, queries/RQProvider)
 │   ├── hooks/                # reusable hooks (useSettingsShortcut, useAutosave, useResolvedTheme)
 │   ├── i18n/                 # en.ts (base Dict), ko.ts, locale.ts
 │   ├── providers/            # ThemeProvider, I18nProvider
@@ -46,7 +46,7 @@ src-tauri/
     ├── main.rs  lib.rs       # lib.rs assembles: plugins, setup, generate_handler!
     ├── app/                  # shell: state, window, menu, tray, updater, autostart, i18n, quit
     ├── domain/<name>/        # mod.rs (public API) · model.rs · repository.rs · commands.rs
-    │                         # domains: settings, pages (+ store.rs: the page files)
+    │                         # domains: settings, workspaces, pages (+ store.rs, attachments.rs), tags, search, bookmarks
     └── shared/               # db.rs, error.rs, migrations/000N_*.sql
 ```
 

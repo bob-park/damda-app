@@ -3,7 +3,10 @@
 use crate::app::{i18n, updater, window};
 use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
+
+/// Asks the main window to create a page.
+pub const NEW_PAGE: &str = "pages://new";
 
 const TRAY_ID: &str = "main";
 
@@ -17,6 +20,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         app,
         &[
             &MenuItem::with_id(app, "open", l.open, true, None::<&str>)?,
+            &MenuItem::with_id(app, "new_page", l.new_page, true, None::<&str>)?,
             &MenuItem::with_id(app, "settings", l.settings, true, None::<&str>)?,
             &MenuItem::with_id(
                 app,
@@ -69,6 +73,11 @@ pub fn refresh(app: &AppHandle) {
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         "open" => window::show_main(app),
+        "new_page" => {
+            // The main window creates the page (in the workspace it shows) and opens it in a tab.
+            window::show_main(app);
+            let _ = app.emit_to(window::MAIN, NEW_PAGE, ());
+        }
         "settings" => window::show_settings(app, None),
         "update"
             if app
