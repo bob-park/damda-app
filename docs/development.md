@@ -113,6 +113,9 @@ bump-version-up.sh            # 버전 올림 (GitHub Actions가 develop 머지 
 
 - `app.db`: 설정과 페이지 색인(SQLite). 색인은 앱을 켤 때 노트 파일에서 다시 만든다.
 - `notes/`: 노트 원본. `format.json`(형식 버전 2)과 `workspaces/<워크스페이스 id>/` 아래의 `workspace.json`, `pages/<id>.json`(페이지 하나당 파일 하나), `attachments/<페이지 id>/`(첨부), `tags.json`(태그 목록). 노트만 남기고 초기화하려면 `app.db`만 지운다.
+- `sync/`: iCloud 모드에서만 쓴다. `shadow/`(이 Mac이 마지막으로 본 페이지 사본), `backups/`(다른 Mac의 변경으로 바뀌기 전 버전), `conflicts/`(충돌에서 밀린 버전), `outbox/`(iCloud 폴더에 닿지 못해 임시로 둔 저장분). 노트 폴더 밖, Mac마다 따로 둔다.
+- `notes.before-icloud-<시각>/`: 노트를 iCloud로 옮긴 뒤 남겨 둔 로컬 사본. 앱은 지우지 않는다.
+- iCloud 모드의 노트 폴더는 `iCloud Drive/Damda`이고, 개발 빌드는 `iCloud Drive/Damda Dev`를 쓴다(실제 노트와 섞이지 않게). 로컬로 되돌리려면 앱을 끄고 `app.db`의 `settings` 표에서 `storage` 행을 지운다.
 - `notes.bak-before-workspaces/`: 1편 형식의 노트를 워크스페이스 구조로 옮기기 전에 남긴 사본(개발 중 한 번 만든 것). 확인 후 지워도 된다.
 
 열린 탭과 사이드바 상태는 웹뷰의 `localStorage`(`damda.workspace`)에 있다.

@@ -20,7 +20,8 @@ related:
   - main window: icon rail, page tree (drag to move), tabs, BlockNote editor with autosave, outline panel
 - What Plan 2 added: workspaces (separate note spaces, switched at the top of the sidebar), trash, image and file attachments, covers and image icons, page links, callout / contents / subpage / bookmark blocks, tags, search (⌘K).
 - What Plan 3 added: databases — a page whose subpages are rows with typed properties (text, date, select, multi-select, checkbox, URL, tags), shown as a table, list or board with filter, sort and grouping, as a full page or inline in another page.
-- Not built yet (later plans): iCloud folder mode, Notion import, new icons.
+- What Plan 4 added: iCloud Drive — Settings → iCloud moves the notes into `iCloud Drive/Damda`; changes from another Mac are picked up, conflicting versions and pre-overwrite backups are kept, and saves made while the folder is away are written back later. The sidebar status row is gray (this Mac), green (iCloud) or red (needs attention).
+- Not built yet (later plans): Notion import, new icons.
 
 ## What it is not
 
