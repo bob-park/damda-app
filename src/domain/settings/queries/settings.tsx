@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getAutoUpdate,
   getAutostart,
-  getGreeting,
   getLocale,
   getTheme,
   setAutoUpdate,
@@ -17,15 +16,6 @@ import type { QueryMutationHandle } from '@/shared/queries';
 
 export const THEME_QUERY_KEY = ['settings', 'theme'];
 export const LOCALE_QUERY_KEY = ['settings', 'locale'];
-
-export function useGreeting() {
-  const { data, isLoading } = useQuery<string>({
-    queryKey: ['settings', 'greeting'],
-    queryFn: getGreeting,
-  });
-
-  return { greeting: data, isLoading };
-}
 
 export function useThemePref() {
   const { data, isLoading } = useQuery<ThemePref>({

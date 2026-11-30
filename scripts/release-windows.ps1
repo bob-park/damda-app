@@ -25,7 +25,7 @@ $sig = Get-Item "$($setup.FullName).sig"
 
 gh release view $tag -R $repo *> $null
 if ($LASTEXITCODE) {
-  # --target main: the tag is cut from main, not the repo's default branch (often develop).
+  # --target main: the tag is always cut from main.
   gh release create $tag -R $repo --target main --draft --title "App $tag" --notes "App $tag"
   if ($LASTEXITCODE) { throw "could not create release $tag" }
 }

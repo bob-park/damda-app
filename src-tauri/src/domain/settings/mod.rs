@@ -44,6 +44,15 @@ pub fn set_locale(conn: &Connection, raw: &str) -> AppResult<LocalePref> {
     Ok(locale)
 }
 
+/// A raw preference another domain owns the meaning of (e.g. `storage`).
+pub fn value(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+    repository::get(conn, key)
+}
+
+pub fn set_value(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
+    repository::set(conn, key, value)
+}
+
 /// Whether the periodic update check runs. A missing row means on.
 pub fn auto_update(conn: &Connection) -> AppResult<bool> {
     Ok(repository::get(conn, "auto_update")?.is_none_or(|v| v != "false"))

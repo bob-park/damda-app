@@ -19,8 +19,8 @@ Nothing here is per-app. Read the app's name from the config at the start of eve
 
 | Run | App name in `list-apps` | Source |
 | --- | ----------------------- | ------ |
-| `yarn tauri dev` (unbundled binary) | Cargo package name, e.g. `template-rust-app` | `src-tauri/Cargo.toml` `[package].name` |
-| Release bundle | `productName`, e.g. `App` | `src-tauri/tauri.conf.json` |
+| `yarn tauri dev` (unbundled binary) | Cargo package name, e.g. `damda-app` | `src-tauri/Cargo.toml` `[package].name` |
+| Release bundle | `productName`, e.g. `Damda` | `src-tauri/tauri.conf.json` |
 
 ```bash
 # macOS / Linux: dev

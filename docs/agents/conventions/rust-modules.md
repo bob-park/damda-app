@@ -16,10 +16,10 @@ related:
 ## Dependency direction
 
 ```
-lib.rs → app/*, domain/*/commands.rs → domain/*/{mod,model,repository}.rs → shared/*
+lib.rs → app/*, domain/*/commands.rs → domain/*/{mod,model,repository,store}.rs → shared/*
 ```
 
-- `domain/<name>/{mod,model,repository}.rs` and `shared/**` **must not** `use tauri`.
+- `domain/<name>/{mod,model,repository,store}.rs` and `shared/**` **must not** `use tauri`.
   - Check with `grep -rn "tauri::\|use tauri" src-tauri/src/domain src-tauri/src/shared | grep -v commands.rs`. The output must be empty.
 - A domain never calls another domain's `repository` directly. Use the other domain's `mod.rs` functions; they are its public API.
 - `app/` may call a domain's public API (example: `app/updater.rs` reads `settings::auto_update`). Domains never call `app/`. The exception is `commands.rs`, which may trigger shell side effects such as refreshing the tray.
@@ -31,6 +31,7 @@ lib.rs → app/*, domain/*/commands.rs → domain/*/{mod,model,repository}.rs �
 | `mod.rs` | public API: validation + rules, returns `AppResult<T>` | `pub fn` |
 | `model.rs` | types, `parse`/`as_str` helpers, `serde` attributes | re-exported from `mod.rs` |
 | `repository.rs` | SQL for this domain's tables, takes `&Connection` | `pub` (used by its own `mod.rs` and tests) |
+| `store.rs` | files this domain owns, takes a root `&Path`; only when the domain's truth is files (`pages`) | `pub` (used by its own `mod.rs`, startup and tests) |
 | `commands.rs` | `#[tauri::command]` adapters | `pub` (registered in `lib.rs`) |
 
 - Add `service.rs` only when logic spans several repositories or domains. Don't scaffold it in advance.

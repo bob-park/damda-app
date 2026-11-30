@@ -33,9 +33,14 @@ Always use Yarn 4.18.1 (mise). A global Yarn 1 rewrites `yarn.lock`.
 | `yarn build` | frontend only (`tsc` + `vite build`) |
 | `yarn prettier` | format `src/` |
 
+## Icons
+
+- App icon source: `app-icon.svg` (repo root). Regenerate the bundle icons with `yarn tauri icon app-icon.svg`, then delete the `src-tauri/icons/android/` and `src-tauri/icons/ios/` folders it creates (the app is macOS-only).
+- Menu-bar icon: `src-tauri/icons/tray.svg` is a template image (black on transparent; macOS tints it). Render it with `yarn tauri icon src-tauri/icons/tray.svg -o <tmp dir> -p 44` and copy `44x44.png` to `src-tauri/icons/tray.png`, which `app/tray.rs` embeds. Check that note and bowl still read apart at 18 px.
+
 ## Gotchas
 
 - **It's a tray app:** closing windows doesn't quit. Quit from the tray before rerunning `yarn tauri dev`; otherwise single-instance just focuses the old process.
 - **The updater** only runs in release builds.
 - **After adding a JS dependency:** the first dev load may show a transient "Invalid hook call" while Vite re-optimizes deps. It is gone after the automatic reload.
-- **Dev data** lives in `~/Library/Application Support/com.bobpark.app/app.db` (macOS) or `%APPDATA%\com.bobpark.app\` (Windows). Delete it to start fresh.
+- **Dev data** lives in `~/Library/Application Support/com.bobpark.damda/app.db` (macOS) or `%APPDATA%\com.bobpark.damda\` (Windows). Delete it to start fresh.

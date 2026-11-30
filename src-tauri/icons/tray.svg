@@ -1,3 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 1024 1024">
-  <path d="M512 132 L812 892 H676 L612 728 H412 L348 892 H212 Z M450 628 H574 L512 468 Z" fill="#000000"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="14 14 72 72">
+  <!-- Menu-bar template image: black on transparent, macOS tints it for light and dark bars.
+       The note stops short of the bowl and its lines are cut out, so the two read apart at 18 pt. -->
+  <defs>
+    <mask id="lines">
+      <rect x="0" y="0" width="100" height="100" fill="#fff"/>
+      <rect x="41" y="26" width="18" height="4" rx="2" fill="#000"/>
+      <rect x="41" y="33.5" width="12" height="4" rx="2" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="35" y="18" width="30" height="27" rx="5" fill="#000" mask="url(#lines)"/>
+  <path d="M18 50h64a32 32 0 0 1-64 0z" fill="#000"/>
 </svg>

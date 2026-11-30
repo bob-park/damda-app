@@ -11,7 +11,7 @@ related:
 
 # Directory Structure
 
-> Frontend: `src/{app,domain/<name>/{apis,queries,components,store},shared,utils}`. Rust: `src-tauri/src/{lib.rs,app,domain/<name>/{mod,model,repository,commands}.rs,shared}`. A domain has the **same name** on both sides.
+> Frontend: `src/{app,domain/<name>/{apis,queries,components,store},shared,utils}`. Rust: `src-tauri/src/{lib.rs,app,domain/<name>/{mod,model,repository,commands}.rs,shared}` (`pages` adds `store.rs`). A domain has the **same name** on both sides.
 
 ## Tree
 
@@ -20,6 +20,7 @@ src/
 ├── app/                      # Screens (one per window label) + entry
 │   ├── main.tsx              # seeds theme/locale, picks the screen by window label, mounts providers
 │   ├── App.tsx               # `main` window
+│   ├── _components/          # main-window-only components (Rail, Sidebar, SyncStatusRow)
 │   ├── globals.css           # Tailwind + daisyUI themes — the only place colors are defined
 │   └── settings/
 │       ├── SettingsApp.tsx   # `settings` window
@@ -27,12 +28,12 @@ src/
 ├── domain/<name>/
 │   ├── apis/                 # <name>.ts (call() per command) + <name>.dto.ts (wire types)
 │   ├── queries/              # <name>.tsx — React Query hooks
-│   ├── components/           # domain-scoped components
+│   ├── components/           # domain-scoped components (pages: blocks/ for editor blocks, database/ for database views)
 │   └── store/                # Zustand slice (slice.ts + <name>.state.ts), or .gitkeep
 ├── shared/
 │   ├── api/                  # call<T>() + AppError
-│   ├── components/           # cross-domain UI (settings/*, theme/*, i18n/*, error/ErrorAlert, queries/RQProvider)
-│   ├── hooks/                # reusable hooks (useSettingsShortcut)
+│   ├── components/           # cross-domain UI (settings/*, theme/*, i18n/*, icon/Icon, menu/menuKeys, dialog/ConfirmDialog, error/ErrorAlert, queries/RQProvider)
+│   ├── hooks/                # reusable hooks (useSettingsShortcut, useAutosave, useResolvedTheme)
 │   ├── i18n/                 # en.ts (base Dict), ko.ts, locale.ts
 │   ├── providers/            # ThemeProvider, I18nProvider
 │   ├── queries/              # QueryMutationHandle
@@ -43,8 +44,9 @@ src-tauri/
 ├── tauri.conf.json  capabilities/default.json  icons/
 └── src/
     ├── main.rs  lib.rs       # lib.rs assembles: plugins, setup, generate_handler!
-    ├── app/                  # shell: state, window, menu, tray, updater, autostart, i18n
+    ├── app/                  # shell: state, window, menu, tray, updater, autostart, i18n, quit
     ├── domain/<name>/        # mod.rs (public API) · model.rs · repository.rs · commands.rs
+    │                         # domains: settings, workspaces, pages (+ store.rs, attachments.rs), tags, search, bookmarks
     └── shared/               # db.rs, error.rs, migrations/000N_*.sql
 ```
 

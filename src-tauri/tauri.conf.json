@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "App",
-  "version": "0.0.1",
-  "identifier": "com.bobpark.app",
+  "productName": "Damda",
+  "version": "0.0.2",
+  "identifier": "com.bobpark.damda",
   "build": {
     "beforeDevCommand": "yarn dev",
     "devUrl": "http://localhost:1420",
@@ -14,10 +14,16 @@
       {
         "label": "main",
         "create": false,
-        "title": "App",
-        "width": 480,
-        "height": 360,
-        "center": true
+        "title": "Damda",
+        "width": 1200,
+        "height": 800,
+        "center": true,
+        "minWidth": 800,
+        "minHeight": 500,
+        "resizable": true,
+        "dragDropEnabled": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       },
       {
         "label": "settings",
@@ -27,38 +33,46 @@
         "width": 520,
         "height": 480,
         "resizable": false,
-        "center": true
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$APPDATA/notes/**/attachments/**"
+          ]
+        }
+      }
     }
   },
   "bundle": {
     "active": true,
     "targets": [
       "app",
-      "dmg",
-      "nsis"
+      "dmg"
     ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/icon.icns"
     ],
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "minimumSystemVersion": "14.0"
+    }
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA4ODZGMjhDQUEyM0UwNTYKUldSVzRDT3FqUEtHQ0Z1ZUVIWmM3Y1NaVndSUDhQVzgxbzBvOU5TZ0NCdlYzTHo0TUFRcEhQRzMK",
       "endpoints": [
-        "https://github.com/bob-park/template-rust-app/releases/latest/download/latest.json"
-      ],
-      "windows": {
-        "installMode": "passive"
-      }
+        "https://github.com/bob-park/damda-app/releases/latest/download/latest.json"
+      ]
     }
   }
 }

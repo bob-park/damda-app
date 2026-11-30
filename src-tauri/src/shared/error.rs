@@ -6,6 +6,8 @@ use serde::{Serialize, Serializer, ser::SerializeStruct};
 pub enum AppError {
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("not found: {0}")]
+    NotFound(String),
     #[error("database error: {0}")]
     Db(#[from] rusqlite::Error),
     #[error("io error: {0}")]
@@ -13,15 +15,21 @@ pub enum AppError {
     /// The DB was written by a newer app version (e.g. an older build reinstalled over it).
     #[error("database schema v{found} is newer than this app supports (v{supported})")]
     SchemaTooNew { found: i64, supported: i64 },
+    /// Another service answered with an error, or could not be reached. The text starts with
+    /// the HTTP status when there was one.
+    #[error("{0}")]
+    Remote(String),
 }
 
 impl AppError {
     pub fn code(&self) -> &'static str {
         match self {
             AppError::InvalidInput(_) => "INVALID_INPUT",
+            AppError::NotFound(_) => "NOT_FOUND",
             AppError::Db(_) => "DB",
             AppError::Io(_) => "IO",
             AppError::SchemaTooNew { .. } => "SCHEMA_TOO_NEW",
+            AppError::Remote(_) => "REMOTE",
         }
     }
 }

@@ -5,9 +5,11 @@ import { errorMessage } from './errorMessage.ts';
 
 const errors = {
   INVALID_INPUT: 'invalid',
+  NOT_FOUND: 'not found',
   DB: 'db',
   IO: 'io',
   SCHEMA_TOO_NEW: 'too new',
+  REMOTE: 'remote',
   UNKNOWN: 'unknown',
   dismiss: 'dismiss',
 };

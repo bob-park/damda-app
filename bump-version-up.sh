@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bumps the app version (semver X.Y.Z) in every file that carries it.
 # Usage: ./bump-version-up.sh [patch|minor|major]   (default: patch)
-# Run by .github/workflows/bump-version.yml on every merge into develop.
+# Run by .github/workflows/bump-version.yml on every PR merged into main.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -15,7 +15,7 @@ TAURI_CONF="src-tauri/tauri.conf.json"
 PACKAGE_JSON="package.json"
 CARGO_TOML="src-tauri/Cargo.toml"
 CARGO_LOCK="src-tauri/Cargo.lock"
-CRATE_NAME="template-rust-app"
+CRATE_NAME="damda-app"
 
 for f in "$TAURI_CONF" "$PACKAGE_JSON" "$CARGO_TOML" "$CARGO_LOCK"; do
     if [ ! -f "$f" ]; then

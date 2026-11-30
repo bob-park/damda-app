@@ -10,17 +10,16 @@ related:
 
 # Branch Naming
 
-> `main` = released code, `develop` = next release. Work on `feature/<topic>` or `hotfix/<topic>` (lowercase kebab-case) and merge through a PR.
+> `main` is the one long-lived branch. Work on `feature/<topic>` or `hotfix/<topic>` (lowercase kebab-case) and merge into `main` through a PR.
 
 | Branch | Purpose |
 | ------ | ------- |
-| `main` | Production-ready code. Releases are built and tagged from here (see [release](release.md)). |
-| `develop` | Integration branch for the next release. Every merge bumps the version ([versioning](versioning.md)). |
-| `feature/<topic>` | Feature work. Branch from `develop`, PR back to `develop`. |
-| `hotfix/<topic>` | Urgent fix to a release. Branch from `main`, PR to `main` (the merge bumps the patch version), release, then merge `main` back into `develop`. |
+| `main` | The code everything merges into. Every merged PR bumps the version ([versioning](versioning.md)); releases are built and tagged from here ([release](release.md)). |
+| `feature/<topic>` | Feature work. Branch from `main`, PR back to `main`. |
+| `hotfix/<topic>` | Urgent fix to a release. Branch from `main`, PR to `main`, then release. |
 
 Rules:
 
 - `<topic>` is lowercase kebab-case (`feature/note-search`, `hotfix/updater-signature`).
-- No direct commits to `main` or `develop` — always a PR. Base-branch rules: [pr](pr.md#base-branch).
+- No direct commits to `main` — always a PR. Base-branch rules: [pr](pr.md#base-branch).
 - Release tags are `v<X.Y.Z>` and are created by the release scripts on `main`.

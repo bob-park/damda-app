@@ -6,6 +6,9 @@
 /*
  * Colors live here only. Palette and metrics follow vee-app (the reference UI);
  * brand purple from docs/design/kraken-design.md.
+ * Text tokens keep 4.5:1 against every surface they sit on, hover and selected states
+ * included: `muted` on base-100/200 and on `subtle`, `primary` on `accent-subtle`,
+ * `primary-content` on `primary`. Re-check the ratios when changing any of them.
  */
 @plugin 'daisyui/theme' {
   name: 'light';
@@ -54,8 +57,8 @@
   --color-base-200: #1f2027;
   --color-base-300: #2e2f39;
   --color-base-content: #ececf1;
-  --color-primary: #9b7bff;
-  --color-primary-content: #ffffff;
+  --color-primary: #a78bfa;
+  --color-primary-content: #101114;
   --color-secondary: #7c6cf0;
   --color-secondary-content: #ffffff;
   --color-accent: #a78bfa;
@@ -86,16 +89,53 @@
   --vee-card: #ffffff;
   --vee-divider: #f0f0f4;
   --vee-subtle: rgba(148, 151, 169, 0.08);
-  --vee-muted: #9497a9;
+  --vee-muted: #686b82;
   --vee-accent-subtle: rgba(133, 91, 251, 0.16);
+  /* Tag chips: background and text per color name, each pair at 4.5:1 or better. */
+  --tag-gray-bg: #ebebef;
+  --tag-gray-fg: #4a4c5e;
+  --tag-brown-bg: #eee0da;
+  --tag-brown-fg: #6b4433;
+  --tag-orange-bg: #fadec9;
+  --tag-orange-fg: #8a4a12;
+  --tag-yellow-bg: #fbf3db;
+  --tag-yellow-fg: #7a5b00;
+  --tag-green-bg: #ddedea;
+  --tag-green-fg: #1f5c4d;
+  --tag-blue-bg: #ddebf1;
+  --tag-blue-fg: #0b5a80;
+  --tag-purple-bg: #eae4f2;
+  --tag-purple-fg: #5a3a96;
+  --tag-pink-bg: #f4dfeb;
+  --tag-pink-fg: #99205f;
+  --tag-red-bg: #fbe4e4;
+  --tag-red-fg: #a32a2a;
 }
 
 [data-theme='dark'] {
   --vee-card: #1f2027;
   --vee-divider: #2a2b33;
   --vee-subtle: rgba(148, 151, 169, 0.12);
-  --vee-muted: #8a8da0;
+  --vee-muted: #9497a9;
   --vee-accent-subtle: rgba(133, 91, 251, 0.24);
+  --tag-gray-bg: #34353f;
+  --tag-gray-fg: #d3d4de;
+  --tag-brown-bg: #4a342b;
+  --tag-brown-fg: #e6c3b3;
+  --tag-orange-bg: #4f3320;
+  --tag-orange-fg: #f5c08f;
+  --tag-yellow-bg: #4a3f1a;
+  --tag-yellow-fg: #f0d77a;
+  --tag-green-bg: #243d37;
+  --tag-green-fg: #9fd9c8;
+  --tag-blue-bg: #1f3a48;
+  --tag-blue-fg: #9fd0ea;
+  --tag-purple-bg: #372d52;
+  --tag-purple-fg: #cbb8f5;
+  --tag-pink-bg: #4a2a3d;
+  --tag-pink-fg: #f0a8cf;
+  --tag-red-bg: #4d2a2a;
+  --tag-red-fg: #f5a8a8;
 }
 
 @theme inline {
@@ -105,6 +145,62 @@
   --color-subtle: var(--vee-subtle);
   --color-muted: var(--vee-muted);
   --color-accent-subtle: var(--vee-accent-subtle);
+  /* Theme picker tiles: fixed per depicted theme, the same in either app theme. */
+  --color-preview-light: #f6f5fb;
+  --color-preview-dark: #121318;
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  /*
+   * Motion (option B, "standard"): things appear by fading in while growing from 96%, layout
+   * changes glide, nothing bounces. Every use goes through `motion-safe:`, so macOS "Reduce
+   * motion" turns it all off. `backwards`: once done, an animation leaves no transform behind
+   * (a held transform would change where fixed-position children are placed).
+   */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop: pop 180ms var(--ease-out-quint) backwards;
+  --animate-dialog: dialog-in 220ms var(--ease-out-quint) backwards;
+  --animate-fade: fade-in 220ms var(--ease-out-quint) backwards;
+  --animate-page: page-in 220ms var(--ease-out-quint) backwards;
+  --animate-row: row-in 180ms var(--ease-out-quint) backwards;
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.96);
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  @keyframes row-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+}
+
+/* A plain box-shadow: a theme `--shadow-*` goes through Tailwind's ring/inset shadow stack. */
+@utility shadow-seg {
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.08);
 }
 
 @layer base {
@@ -125,4 +221,82 @@
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
+
+  /* Hover and selection colors change smoothly instead of jumping. */
+  @media (prefers-reduced-motion: no-preference) {
+    button,
+    [role='tab'],
+    [role='treeitem'],
+    [role='menuitem'] {
+      transition-property: background-color, color, border-color, opacity, box-shadow;
+      transition-duration: 120ms;
+      transition-timing-function: var(--ease-out-quint);
+    }
+  }
+}
+
+/*
+ * BlockNote takes its colors from the app tokens above, so it follows the theme without
+ * holding any color of its own. Both schemes are listed because BlockNote sets its own
+ * defaults per scheme; the token values behind them already differ.
+ */
+.bn-root.damda-editor[data-color-scheme='light'],
+.bn-root.damda-editor[data-color-scheme='dark'] {
+  --bn-colors-editor-text: var(--color-base-content);
+  --bn-colors-editor-background: var(--color-base-100);
+  --bn-colors-menu-text: var(--color-base-content);
+  --bn-colors-menu-background: var(--color-card);
+  --bn-colors-tooltip-text: var(--color-base-100);
+  --bn-colors-tooltip-background: var(--color-base-content);
+  --bn-colors-hovered-text: var(--color-base-content);
+  --bn-colors-hovered-background: var(--color-base-200);
+  --bn-colors-selected-text: var(--color-primary-content);
+  --bn-colors-selected-background: var(--color-primary);
+  --bn-colors-disabled-text: var(--color-muted);
+  --bn-colors-disabled-background: var(--color-base-200);
+  --bn-colors-shadow: var(--color-divider);
+  --bn-colors-border: var(--color-base-300);
+  --bn-colors-side-menu: var(--color-muted);
+  --bn-font-family: var(--font-sans);
+  --bn-border-radius: 12px;
+}
+
+/* Reading text is larger than the 13px chrome. */
+.damda-editor .bn-editor {
+  font-size: 15px;
+}
+
+/* Two code blocks in a row would otherwise touch and read as one. */
+.damda-editor .bn-block-content[data-content-type='codeBlock'] {
+  margin-block: 4px;
+}
+
+/*
+ * The language of a code block (top left). BlockNote hides this picker until the block is
+ * hovered and then shows it half-transparent, so nobody finds it: here it is always a visible
+ * label that reads as a button. The code block is dark in both themes, hence the fixed whites.
+ */
+.damda-editor .bn-block-content[data-content-type='codeBlock'] > div > select {
+  top: 6px;
+  left: 12px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: rgb(255 255 255 / 85%);
+  background-color: rgb(255 255 255 / 10%);
+  opacity: 1;
+  transition: background-color 120ms var(--ease-out-quint);
+  /* WebKit does not open a select that cannot be "selected"; BlockNote sets this to none. */
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+.damda-editor .bn-block-content[data-content-type='codeBlock'] > div > select:hover {
+  color: #ffffff;
+  background-color: rgb(255 255 255 / 18%);
+}
+
+/* BlockNote removes the outline with !important; the ring is drawn as a shadow instead. */
+.damda-editor .bn-block-content[data-content-type='codeBlock'] > div > select:focus-visible {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 85%);
 }

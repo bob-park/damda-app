@@ -1,8 +1,14 @@
 import type { LocalePref, ThemePref } from '@/domain/settings/apis/settings.dto';
 import call from '@/shared/api';
 
-export async function getGreeting() {
-  return call<string>('get_greeting');
+/** Shows the settings window on `tab` (the first tab when omitted). */
+export async function openSettings(tab?: 'general' | 'updates' | 'icloud') {
+  return call<void>('open_settings', { tab });
+}
+
+/** Tells Rust this window has flushed its pending saves; see `app/quit.rs`. */
+export async function confirmQuit() {
+  return call<void>('confirm_quit');
 }
 
 export async function getTheme() {
@@ -35,4 +41,9 @@ export async function getAutostart() {
 
 export async function setAutostart(enabled: boolean) {
   return call<boolean>('set_autostart', { enabled });
+}
+
+/** Opens a web or mail link in the Mac's default app. Rust refuses every other scheme. */
+export async function openExternal(url: string) {
+  return call<void>('open_external', { url });
 }

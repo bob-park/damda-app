@@ -18,8 +18,9 @@ related:
 | Variant | `code` | Use for |
 | ------- | ------ | ------- |
 | `InvalidInput(String)` | `INVALID_INPUT` | bad values from the webview (validation in the domain API) |
+| `NotFound(String)` | `NOT_FOUND` | the page (or parent page) is gone; the editor closes the tab on it |
 | `Db(rusqlite::Error)` | `DB` | any SQLite failure (`?` converts automatically) |
-| `Io(std::io::Error)` | `IO` | filesystem failures |
+| `Io(std::io::Error)` | `IO` | filesystem failures, including a page file that does not parse (`InvalidData`) |
 | `SchemaTooNew { found, supported }` | `SCHEMA_TOO_NEW` | DB written by a newer app version (`db::migrate` refuses to run against it) |
 
 - Add a variant only when the frontend must **branch** on it. Give it a stable SCREAMING_SNAKE `code` in `AppError::code()`.
@@ -33,6 +34,6 @@ related:
 - **Default display:**
   1. `queryClient`'s `MutationCache.onError` (`RQProvider.tsx`) calls `useStore.getState().showError(err)` for every failed mutation.
   2. `<ErrorAlert />` (`src/shared/components/error/`) renders `errorMessage(err, t.errors)` (`src/utils/errorMessage.ts`) with a dismiss button.
-  3. Place `<ErrorAlert />` at the top of every screen that runs mutations. `SettingsApp` does.
+  3. Place `<ErrorAlert />` at the top of every screen that runs mutations. `SettingsApp` and `App` do.
 - **Extra handling:** mutation hooks also accept `QueryMutationHandle<T>` (`onSuccess`, `onError(err: AppError)`) for anything beyond the banner, such as reverting a local draft.
 - **Queries (reads)** are not routed to the banner. Use the query's `error` where a failed read matters.

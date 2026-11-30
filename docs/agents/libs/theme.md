@@ -19,7 +19,7 @@ related:
    - Applies the theme whenever the preference changes.
    - While the preference is `system`, it subscribes to `matchMedia('(prefers-color-scheme: dark)')`.
    - It also listens for `settings://theme-changed` and updates the cache.
-3. **`ThemeSwitcher`:** a `Segmented` control (System / Light / Dark) that calls `useThemeUpdate`. Rust validates the value, stores it, and emits the event.
+3. **`ThemePicker`** (`src/app/settings/_components/`): three preview tiles (System / Light / Dark), a `radiogroup` that calls `useThemeUpdate`. Rust validates the value, stores it, and emits the event.
 
 ## Rules
 

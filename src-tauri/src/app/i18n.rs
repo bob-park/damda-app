@@ -6,11 +6,16 @@ use tauri::{AppHandle, Manager};
 
 pub struct Labels {
     pub open: &'static str,
+    pub new_page: &'static str,
     pub settings: &'static str,
     pub settings_menu: &'static str,
     pub check_update: &'static str,
     pub restart_update: &'static str,
     pub quit: &'static str,
+    /// Name of the workspace created on first run.
+    pub default_workspace: &'static str,
+    /// Name of the multi-select column page tags move into (see `tags::into_properties`).
+    pub tags_column: &'static str,
 }
 
 /// Same rule as the frontend `resolveLocale`: "system" follows the OS language.
@@ -31,20 +36,26 @@ pub fn labels(locale: &str) -> Labels {
     if locale == "ko" {
         Labels {
             open: "열기",
+            new_page: "새 페이지",
             settings: "설정",
             settings_menu: "설정…",
             check_update: "업데이트 확인",
             restart_update: "업데이트 후 재시작",
             quit: "종료",
+            default_workspace: "개인",
+            tags_column: "태그",
         }
     } else {
         Labels {
             open: "Open",
+            new_page: "New Page",
             settings: "Settings",
             settings_menu: "Settings…",
             check_update: "Check for Updates",
             restart_update: "Restart to Update",
             quit: "Quit",
+            default_workspace: "Personal",
+            tags_column: "Tags",
         }
     }
 }

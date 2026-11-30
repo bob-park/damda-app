@@ -23,7 +23,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
 pub fn on_event(app: &AppHandle, event: MenuEvent) {
     if event.id().as_ref() == "settings" {
-        window::show_settings(app);
+        window::show_settings(app, None);
     }
 }
 
