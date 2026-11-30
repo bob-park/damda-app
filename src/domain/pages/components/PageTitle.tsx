@@ -168,23 +168,33 @@ export default function PageTitle({ page, onEnter }: PageTitleProps) {
           )}
         </span>
       </div>
-      <input
-        aria-label={t.pages.title}
-        value={title}
-        placeholder={t.pages.untitled}
-        className="placeholder:text-muted w-full rounded-lg bg-transparent text-[32px] leading-tight font-bold"
-        onChange={(e) => {
-          setTitle(e.target.value);
-          schedule(e.target.value);
-        }}
-        onKeyDown={(e) => {
-          // Enter while composing Korean confirms the syllable; it must not leave the field.
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            onEnter();
-          }
-        }}
-      />
+      {/* A long title wraps. The hidden copy in the same grid cell gives the field its height. */}
+      <div className="grid w-full text-[32px] leading-tight font-bold">
+        <span aria-hidden="true" className="invisible col-start-1 row-start-1 break-words whitespace-pre-wrap">
+          {title || t.pages.untitled}{' '}
+        </span>
+        <textarea
+          aria-label={t.pages.title}
+          rows={1}
+          value={title}
+          placeholder={t.pages.untitled}
+          className="placeholder:text-muted col-start-1 row-start-1 w-full resize-none overflow-hidden rounded-lg bg-transparent break-words"
+          onChange={(e) => {
+            // A title is one line of text: a pasted line break becomes a space.
+            const value = e.target.value.replace(/\s*\n\s*/g, ' ');
+
+            setTitle(value);
+            schedule(value);
+          }}
+          onKeyDown={(e) => {
+            // Enter while composing Korean confirms the syllable; it must not leave the field.
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onEnter();
+            }
+          }}
+        />
+      </div>
     </div>
   );
 }
