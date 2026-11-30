@@ -17,8 +17,12 @@ export interface PageMeta {
   cover?: string;
   /** Tag ids, in the order they were added. */
   tags: string[];
+  /** A row's property values (property id → value); empty for other pages. */
+  properties: Record<string, unknown>;
 }
 
 export interface Page extends PageMeta {
   content: unknown[];
+  /** Only on a database page: its definition, read with `readDatabase` (src/utils/database.ts). */
+  database?: unknown;
 }

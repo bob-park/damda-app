@@ -2,15 +2,18 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tansta
 
 import {
   attachmentUrl,
+  createDatabase,
   createPage,
   getPage,
   listPages,
   listTrash,
   movePage,
+  patchPageProperties,
   purgePage,
   renamePage,
   restorePage,
   savePageContent,
+  setDatabase,
   setPageCover,
   setPageIcon,
   trashPage,
@@ -245,4 +248,95 @@ export function useAttachmentUrl(pageId: string, file: string | undefined) {
   });
 
   return { url: file === undefined ? undefined : data };
+}
+
+export function useDatabaseCreate({ onSuccess, onError }: QueryMutationHandle<Page> = {}) {
+  const queryClient = useQueryClient();
+
+  const { mutate, isPending } = useMutation<Page, AppError, { parentId?: string; database: unknown }>({
+    mutationKey: ['pages', 'database', 'create'],
+    // In the workspace on screen.
+    mutationFn: (args) => createDatabase({ workspaceId: useStore.getState().workspaceId ?? '', ...args }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
+
+      onSuccess?.(data);
+    },
+    onError: (err) => {
+      onError?.(err);
+    },
+  });
+
+  return { createDatabase: mutate, isLoading: isPending };
+}
+
+/** Saves a database definition and puts the saved page in the detail cache the view reads. */
+export function useDatabaseUpdate({ onSuccess, onError }: QueryMutationHandle<Page> = {}) {
+  const queryClient = useQueryClient();
+
+  const { mutate, isPending } = useMutation<Page, AppError, { id: string; database: unknown }>({
+    mutationKey: ['pages', 'database', 'update'],
+    mutationFn: setDatabase,
+    onMutate: ({ id, database }) => {
+      // Shown at once: dragging a column or ticking a filter must not wait for the disk.
+      queryClient.setQueryData<Page>(pageQueryKey(id), (prev) => prev && { ...prev, database });
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData<Page>(pageQueryKey(data.id), data);
+      patchList(queryClient, data);
+
+      onSuccess?.(data);
+    },
+    onError: async (err, { id }) => {
+      // The optimistic definition was not saved; show what is on disk.
+      await queryClient.invalidateQueries({ queryKey: pageQueryKey(id) });
+
+      onError?.(err);
+    },
+  });
+
+  return { updateDatabase: mutate, isLoading: isPending };
+}
+
+/** Changes cells of a row. The row's entry in the page list is updated at once and confirmed by the reply. */
+export function usePagePropertiesPatch({ onSuccess, onError }: QueryMutationHandle<PageMeta> = {}) {
+  const queryClient = useQueryClient();
+
+  const { mutate, isPending } = useMutation<PageMeta, AppError, { id: string; patch: Record<string, unknown> }>({
+    mutationKey: ['pages', 'properties', 'patch'],
+    mutationFn: patchPageProperties,
+    onMutate: ({ id, patch }) => {
+      queryClient.setQueriesData<PageMeta[]>({ queryKey: ['pages', 'list'] }, (prev) =>
+        prev?.map((page) => {
+          if (page.id !== id) {
+            return page;
+          }
+
+          const properties = { ...page.properties };
+
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === null) {
+              delete properties[key];
+            } else {
+              properties[key] = value;
+            }
+          }
+
+          return { ...page, properties };
+        }),
+      );
+    },
+    onSuccess: (data) => {
+      patchList(queryClient, data);
+
+      onSuccess?.(data);
+    },
+    onError: async (err) => {
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
+
+      onError?.(err);
+    },
+  });
+
+  return { patchProperties: mutate, isLoading: isPending };
 }

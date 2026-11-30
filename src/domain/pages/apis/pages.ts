@@ -70,3 +70,25 @@ export async function openAttachment({ pageId, file }: { pageId: string; file: s
 export async function setPageCover({ id, cover }: { id: string; cover?: string }) {
   return call<PageMeta>('set_page_cover', { id, cover });
 }
+
+/** Creates a database page with the given definition. Its rows are its child pages. */
+export async function createDatabase({
+  workspaceId,
+  parentId,
+  database,
+}: {
+  workspaceId: string;
+  parentId?: string;
+  database: unknown;
+}) {
+  return call<Page>('create_database', { workspaceId, parentId, database });
+}
+
+export async function setDatabase({ id, database }: { id: string; database: unknown }) {
+  return call<Page>('set_database', { id, database });
+}
+
+/** Merges values into a row: keys in `patch` replace the stored ones, `null` removes a key. */
+export async function patchPageProperties({ id, patch }: { id: string; patch: Record<string, unknown> }) {
+  return call<PageMeta>('patch_page_properties', { id, patch });
+}
