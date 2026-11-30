@@ -1,6 +1,9 @@
 use rusqlite::Connection;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 pub struct AppState {
     pub db: Mutex<Connection>,
+    /// Root of the page files (`format.json`, `pages/`). Never holds SQLite files.
+    pub notes_dir: PathBuf,
 }

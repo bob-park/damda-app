@@ -3,6 +3,7 @@
 //! Every mutation writes the file first and the index second, so a crash in between
 //! leaves the truth intact and `reindex` repairs the rest.
 
+pub mod commands;
 pub mod model;
 pub mod repository;
 pub mod store;

@@ -1,4 +1,5 @@
 //! Page types. `Page` is the on-disk JSON shape; `PageMeta` is what the index and the tree use.
+//! `None` fields are left out of the JSON, so the frontend sees `undefined`, never `null`.
 
 use serde::{Deserialize, Serialize};
 
@@ -31,8 +32,10 @@ impl PageKind {
 pub struct Page {
     /// uuid v4, lowercase hyphenated.
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     pub kind: PageKind,
     /// Order among siblings, ascending.
@@ -40,6 +43,7 @@ pub struct Page {
     /// Unix millis.
     pub created_at: i64,
     pub updated_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub trashed_at: Option<i64>,
     /// BlockNote block array; `[]` when empty.
     pub content: serde_json::Value,
@@ -53,13 +57,16 @@ pub struct Page {
 #[serde(rename_all = "camelCase")]
 pub struct PageMeta {
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     pub kind: PageKind,
     pub position: f64,
     pub created_at: i64,
     pub updated_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub trashed_at: Option<i64>,
 }
 

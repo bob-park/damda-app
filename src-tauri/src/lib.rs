@@ -3,7 +3,7 @@ mod domain;
 mod shared;
 
 use app::state::AppState;
-use domain::settings;
+use domain::{pages, settings};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -27,9 +27,15 @@ pub fn run() {
         .setup(|app| {
             // ponytail: a DB open failure aborts setup; add an error dialog (tauri-plugin-dialog,
             // as in vee-app) once real user data is at stake.
-            let conn = shared::db::open(&app.path().app_data_dir()?.join("app.db"))?;
+            let data_dir = app.path().app_data_dir()?;
+            let conn = shared::db::open(&data_dir.join("app.db"))?;
+            // The page files are the truth; bring the index in line with them on every start.
+            let notes_dir = data_dir.join("notes");
+            pages::store::init(&notes_dir)?;
+            pages::reindex(&conn, &notes_dir)?;
             app.manage(AppState {
                 db: Mutex::new(conn),
+                notes_dir,
             });
             // After manage(): menu labels read the stored language.
             #[cfg(target_os = "macos")]
@@ -57,6 +63,13 @@ pub fn run() {
             settings::commands::set_locale,
             settings::commands::get_auto_update,
             settings::commands::set_auto_update,
+            pages::commands::list_pages,
+            pages::commands::get_page,
+            pages::commands::create_page,
+            pages::commands::rename_page,
+            pages::commands::set_page_icon,
+            pages::commands::save_page_content,
+            pages::commands::move_page,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
