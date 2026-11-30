@@ -363,11 +363,25 @@ pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>
             "only a page in the trash can be deleted for good".into(),
         ));
     }
+    let doomed = repository::subtree(conn, id)?;
+    // An image or file block copied to another page still points into this page's folder.
+    // Such a folder stays: losing a little disk space beats breaking a page that remains.
+    let survivors: Vec<String> = store::read_all(&root)?
+        .into_iter()
+        .filter(|p| !doomed.iter().any(|d| d.id == p.id))
+        .map(|p| p.content.to_string())
+        .collect();
     let mut deleted = Vec::new();
-    for page in repository::subtree(conn, id)? {
+    for page in doomed {
         store::remove(&root, &page.id)?;
-        // The page is already gone; a leftover attachment folder is only wasted space.
-        if let Err(e) = attachments::remove_all(&root, &page.id) {
+        let reference = format!("attachment://{}/", page.id);
+        if survivors.iter().any(|content| content.contains(&reference)) {
+            log::info!(
+                "keeping the attachments of {}: another page uses them",
+                page.id
+            );
+        } else if let Err(e) = attachments::remove_all(&root, &page.id) {
+            // The page is already gone; a leftover attachment folder is only wasted space.
             log::warn!("could not remove the attachments of {}: {e}", page.id);
         }
         repository::delete(conn, &page.id)?;
@@ -956,5 +970,35 @@ mod tests {
             Err(AppError::InvalidInput(_))
         ));
         assert_eq!(set_cover(&conn, dir.path(), &a, None).unwrap().cover, None);
+    }
+
+    #[test]
+    fn purge_keeps_attachments_another_page_still_shows() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let a = create(&conn, dir.path(), &w, None).unwrap().id;
+        let b = create(&conn, dir.path(), &w, None).unwrap().id;
+        let file = save_attachment(&conn, dir.path(), &a, "shot.png", b"png").unwrap();
+        // The image block was copied from `a` into `b`: `b` points into `a`'s folder.
+        let block =
+            json!([{ "type": "image", "props": { "url": format!("attachment://{a}/{file}") } }]);
+        save_content(&conn, dir.path(), &b, block).unwrap();
+        trash(&conn, dir.path(), &a).unwrap();
+
+        purge(&conn, dir.path(), &a).unwrap();
+
+        assert!(!file_exists(dir.path(), &a));
+        assert!(attachment_path(&conn, dir.path(), &b, &file).is_ok());
+        assert!(
+            ws_dir(dir.path())
+                .join("attachments")
+                .join(&a)
+                .join(&file)
+                .exists()
+        );
+    }
+
+    fn file_exists(notes: &Path, id: &str) -> bool {
+        file(notes, id).exists()
     }
 }

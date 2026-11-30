@@ -145,17 +145,29 @@ pub fn write(notes_dir: &Path, ws: &Workspace) -> AppResult<()> {
     write_atomic(&dir.join("workspace.json"), &bytes)
 }
 
-/// Removes a workspace that holds no page file. A workspace with notes is never removed here.
+/// Removes a workspace whose `pages/` and `attachments/` hold no file at all. A workspace with
+/// notes is never removed here.
 pub fn remove_empty(notes_dir: &Path, ws_id: &str) -> AppResult<()> {
     let dir = dir_of(notes_dir, ws_id)?;
-    let has_pages = match fs::read_dir(dir.join("pages")) {
-        Ok(entries) => entries
-            .flatten()
-            .any(|e| e.file_name().to_string_lossy().ends_with(".json")),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
-        Err(e) => return Err(e.into()),
+    // Anything at all counts: a page iCloud has not downloaded yet is a placeholder under
+    // another name, and an attachment may be the only copy of a file.
+    let holds_anything = |sub: &str| -> AppResult<bool> {
+        fn any_file(path: &Path) -> io::Result<bool> {
+            for entry in fs::read_dir(path)? {
+                let entry = entry?;
+                if !entry.file_type()?.is_dir() || any_file(&entry.path())? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        match any_file(&dir.join(sub)) {
+            Ok(found) => Ok(found),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(e.into()),
+        }
     };
-    if has_pages {
+    if holds_anything("pages")? || holds_anything("attachments")? {
         return Err(AppError::InvalidInput(
             "the workspace still has pages".into(),
         ));
@@ -364,5 +376,38 @@ mod tests {
                 "{id}"
             );
         }
+    }
+
+    #[test]
+    fn remove_empty_refuses_anything_left_in_pages_or_attachments() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path(), "Personal").unwrap();
+        let id = read_all(dir.path()).unwrap()[0].id.clone();
+        let ws = dir_of(dir.path(), &id).unwrap();
+
+        // A page iCloud has not downloaded yet is a placeholder with another name.
+        fs::write(
+            ws.join("pages/.0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b.json.icloud"),
+            "",
+        )
+        .unwrap();
+        assert!(matches!(
+            remove_empty(dir.path(), &id),
+            Err(AppError::InvalidInput(_))
+        ));
+        fs::remove_file(ws.join("pages/.0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b.json.icloud"))
+            .unwrap();
+
+        fs::create_dir_all(ws.join("attachments/p")).unwrap();
+        fs::write(ws.join("attachments/p/x.png"), "png").unwrap();
+        assert!(matches!(
+            remove_empty(dir.path(), &id),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(ws.join("attachments/p/x.png").exists());
+
+        fs::remove_file(ws.join("attachments/p/x.png")).unwrap();
+        remove_empty(dir.path(), &id).unwrap();
+        assert!(!ws.exists());
     }
 }

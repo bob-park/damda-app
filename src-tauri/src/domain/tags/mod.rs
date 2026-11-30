@@ -114,8 +114,9 @@ pub fn delete(conn: &Connection, notes: &Path, id: &str) -> AppResult<()> {
     persist(conn, &dir, &ws_id, &file)
 }
 
-/// Sets a page's tags to the given ids, in order. Ids that are not tags of the page's
-/// workspace are dropped, and so are repeats.
+/// Sets a page's tags to the given ids, in order; repeats and ids that are not tags of the
+/// page's workspace are dropped. Ids the page already carries that the tag list does not know
+/// (a tag made on another Mac whose `tags.json` has not arrived) are kept, in front.
 pub fn set_page_tags(
     conn: &Connection,
     notes: &Path,
@@ -124,7 +125,11 @@ pub fn set_page_tags(
 ) -> AppResult<PageMeta> {
     let ws_id = pages::get_meta(conn, page_id)?.workspace_id;
     let known = repository::list(conn, &ws_id)?;
-    let mut tags: Vec<String> = Vec::new();
+    let mut tags: Vec<String> = pages::get(conn, notes, page_id)?
+        .tags
+        .into_iter()
+        .filter(|id| !known.iter().any(|t| &t.id == id))
+        .collect();
     for id in tag_ids {
         if known.iter().any(|t| &t.id == id) && !tags.contains(id) {
             tags.push(id.clone());
@@ -133,10 +138,17 @@ pub fn set_page_tags(
     pages::set_tags(conn, notes, page_id, tags, true)
 }
 
-/// Makes the tag index of one workspace equal to its `tags.json`.
+/// Makes the tag index of one workspace equal to its `tags.json`. A file that cannot be read
+/// (half-synced, hand-edited, from a version we do not understand) is left alone with a
+/// warning and the index keeps what it had: tags must never keep the notes from opening.
 pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<()> {
-    let file = store::read(&workspaces::store::dir_of(notes, ws_id)?)?;
-    repository::replace_all(conn, ws_id, &file.tags)
+    match store::read(&workspaces::store::dir_of(notes, ws_id)?) {
+        Ok(file) => repository::replace_all(conn, ws_id, &file.tags),
+        Err(e) => {
+            log::warn!("skipping tags.json of workspace {ws_id}: {e}");
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -325,5 +337,43 @@ mod tests {
         let raw = std::fs::read_to_string(ws_dir.join("tags.json")).unwrap();
         assert!(raw.contains("🦀") && raw.contains("\"schema\": 2"), "{raw}");
         assert_eq!(list(&conn, &ws).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn an_unreadable_tags_file_does_not_stop_reindexing() {
+        let (conn, dir, ws) = setup();
+        let page = pages::create(&conn, dir.path(), &ws, None).unwrap().id;
+        let ws_dir = workspaces::store::dir_of(dir.path(), &ws).unwrap();
+        for broken in [
+            "{\"tags\":",
+            r#"{"tags":[{"id":"x","name":"no color"}]}"#,
+            "[]",
+        ] {
+            std::fs::write(ws_dir.join("tags.json"), broken).unwrap();
+            workspaces::reindex_all(&conn, dir.path()).unwrap();
+            assert_eq!(pages::list(&conn, &ws).unwrap()[0].id, page, "{broken}");
+            // The file is left for a person (or a newer version) to sort out.
+            assert_eq!(
+                std::fs::read_to_string(ws_dir.join("tags.json")).unwrap(),
+                broken
+            );
+        }
+    }
+
+    #[test]
+    fn set_page_tags_keeps_ids_the_tag_list_does_not_know() {
+        let (conn, dir, ws) = setup();
+        let a = create(&conn, dir.path(), &ws, "a").unwrap().id;
+        let page = pages::create(&conn, dir.path(), &ws, None).unwrap().id;
+        let foreign = "9b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b".to_string();
+        pages::set_tags(&conn, dir.path(), &page, vec![foreign.clone()], false).unwrap();
+
+        // The picker only knows `a`; the id from elsewhere must survive the save.
+        let meta = set_page_tags(&conn, dir.path(), &page, &[a.clone()]).unwrap();
+        assert_eq!(meta.tags, vec![foreign.clone(), a]);
+        assert_eq!(
+            set_page_tags(&conn, dir.path(), &page, &[]).unwrap().tags,
+            vec![foreign]
+        );
     }
 }
