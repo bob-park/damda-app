@@ -244,6 +244,28 @@ pub fn is_public_target(url: &str) -> bool {
     }
 }
 
+/// The `charset=` label in a Content-Type value or in the head of an HTML page.
+fn charset_label(text: &str) -> Option<&str> {
+    let after = &text[text.find("charset=")? + "charset=".len()..];
+    let label = after
+        .trim_start_matches(['"', '\''])
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+        .next()?;
+    (!label.is_empty()).then_some(label)
+}
+
+/// Page bytes as text. The charset comes from the Content-Type header, else from a `<meta>` in
+/// the first bytes of the page, else UTF-8: many Korean sites are still served in EUC-KR.
+fn decode(content_type: Option<&str>, body: &[u8]) -> String {
+    let head = String::from_utf8_lossy(&body[..body.len().min(2048)]).to_ascii_lowercase();
+    let encoding = content_type
+        .and_then(charset_label)
+        .or_else(|| charset_label(&head))
+        .and_then(|label| encoding_rs::Encoding::for_label(label.as_bytes()))
+        .unwrap_or(encoding_rs::UTF_8);
+    encoding.decode(body).0.into_owned()
+}
+
 /// The preview of a web page. Never fails for a reason on the network's side: a refused,
 /// slow, huge or non-HTML target yields the URL alone, which the block shows as a plain link.
 pub async fn fetch_preview(url: &str) -> AppResult<LinkPreview> {
@@ -278,11 +300,14 @@ async fn try_fetch(url: &str, allow_private: bool, timeout: Duration) -> Option<
         .build()
         .ok()?;
     let mut response = client.get(url).send().await.ok()?;
-    let is_html = response
+    let content_type = response
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.to_ascii_lowercase().starts_with("text/html"));
+        .map(str::to_ascii_lowercase);
+    let is_html = content_type
+        .as_deref()
+        .is_some_and(|v| v.starts_with("text/html"));
     if !response.status().is_success() || !is_html {
         return None;
     }
@@ -294,7 +319,7 @@ async fn try_fetch(url: &str, allow_private: bool, timeout: Duration) -> Option<
         }
     }
     body.truncate(MAX_BYTES);
-    let mut preview = parse_preview(url, &String::from_utf8_lossy(&body));
+    let mut preview = parse_preview(url, &decode(content_type.as_deref(), &body));
     // The webview loads the icon itself, so it is held to the same rule as the page.
     preview.icon = preview.icon.filter(|icon| is_public_target(icon));
     (preview != LinkPreview::bare(url)).then_some(preview)
@@ -503,5 +528,53 @@ mod tests {
         let got = fetch(&url, Duration::from_secs(5));
         assert_eq!(got.title.as_deref(), Some("T"));
         assert_eq!(got.icon, None);
+    }
+
+    /// "한글 제목" in EUC-KR.
+    const EUC_KR_TITLE: &[u8] = &[0xc7, 0xd1, 0xb1, 0xdb, 0x20, 0xc1, 0xa6, 0xb8, 0xf1];
+
+    #[test]
+    fn decodes_a_page_in_the_charset_its_header_names() {
+        let mut body = b"<title>".to_vec();
+        body.extend_from_slice(EUC_KR_TITLE);
+        body.extend_from_slice(b"</title>");
+        let url = serve(http("text/html; charset=EUC-KR", &body), Duration::ZERO);
+        assert_eq!(
+            fetch(&url, Duration::from_secs(5)).title.as_deref(),
+            Some("한글 제목")
+        );
+    }
+
+    #[test]
+    fn decodes_a_page_in_the_charset_its_meta_tag_names() {
+        for meta in [
+            &b"<meta charset=\"euc-kr\">"[..],
+            &b"<meta http-equiv='Content-Type' content='text/html; charset=euc-kr'>"[..],
+        ] {
+            let mut body = meta.to_vec();
+            body.extend_from_slice(b"<title>");
+            body.extend_from_slice(EUC_KR_TITLE);
+            body.extend_from_slice(b"</title>");
+            let url = serve(http("text/html", &body), Duration::ZERO);
+            assert_eq!(
+                fetch(&url, Duration::from_secs(5)).title.as_deref(),
+                Some("한글 제목")
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_charset_label_falls_back_to_utf_8() {
+        assert_eq!(
+            decode(
+                Some("text/html; charset=klingon"),
+                "<title>ok</title>".as_bytes()
+            ),
+            "<title>ok</title>"
+        );
+        assert_eq!(
+            decode(None, "<title>한글</title>".as_bytes()),
+            "<title>한글</title>"
+        );
     }
 }
