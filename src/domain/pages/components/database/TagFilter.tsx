@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -35,7 +35,8 @@ interface TagFilterProps {
 export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) {
   // ref
   const listRef = useRef<HTMLDivElement>(null);
-  // A checked tag moves to the top group; its checkbox takes the focus back there.
+  // A checked tag moves to the top group; its checkbox takes the focus back there, without
+  // scrolling a long list away from where the next tag is.
   const refocusRef = useRef<string>(undefined);
 
   // state
@@ -48,24 +49,14 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
   // useEffect
   useEffect(() => {
     if (refocusRef.current) {
-      listRef.current?.querySelector<HTMLElement>(`[data-tag="${CSS.escape(refocusRef.current)}"]`)?.focus();
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-tag="${CSS.escape(refocusRef.current)}"]`)
+        ?.focus({ preventScroll: true });
       refocusRef.current = undefined;
     }
   }, [view.filters]);
 
   // handle
-  const facets = tagFacets(db, view, rows);
-  const others = otherFilters(db, view);
-  const needle = search.trim().toLowerCase();
-  const shown = facets.filter((facet) => facet.name.toLowerCase().includes(needle));
-  const checked = shown.filter((facet) => facet.selected);
-  const checkedCount = facets.filter((facet) => facet.selected).length;
-  const groups = db.properties.flatMap((property) => {
-    const items = shown.filter((facet) => facet.propertyId === property.id && !facet.selected);
-
-    return items.length > 0 ? [{ id: property.id, name: property.name, items }] : [];
-  });
-
   const describe = (property: PropertyDef, filter: Filter) =>
     [
       property.name,
@@ -101,6 +92,20 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
     );
   };
 
+  // memorize
+  // Counting is options × rows: not on every keystroke of the search.
+  const facets = useMemo(() => tagFacets(db, view, rows), [db, view, rows]);
+  const others = otherFilters(db, view);
+  const needle = search.trim().toLowerCase();
+  const shown = facets.filter((facet) => facet.name.toLowerCase().includes(needle));
+  const checked = shown.filter((facet) => facet.selected);
+  const checkedCount = facets.filter((facet) => facet.selected).length;
+  const groups = db.properties.flatMap((property) => {
+    const items = shown.filter((facet) => facet.propertyId === property.id && !facet.selected);
+
+    return items.length > 0 ? [{ id: property.id, name: property.name, items }] : [];
+  });
+
   return (
     <>
       {facets.length > 0 && (
@@ -132,7 +137,7 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
       ))}
       {facets.length === 0 && <p className="text-muted px-1.5 py-1">{t.database.noTags}</p>}
       {facets.length > 0 && shown.length === 0 && <p className="text-muted px-1.5 py-1">{t.database.noTagMatch}</p>}
-      <div ref={listRef} className="flex max-h-[320px] flex-col overflow-y-auto empty:hidden">
+      <div ref={listRef} className="flex max-h-[min(320px,calc(100vh-14rem))] flex-col overflow-y-auto empty:hidden">
         {checkedCount > 0 && (
           <div role="group" aria-label={t.database.tagsSelected(checkedCount)} className="flex flex-col">
             <div className={HEADING}>
