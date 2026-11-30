@@ -46,6 +46,11 @@ export const en = {
     copy: 'Copy',
     copied: 'Copied',
   },
+  outline: {
+    title: 'Outline',
+    empty: 'Headings on this page appear here.',
+    toggle: 'Show or hide the outline',
+  },
   sync: {
     localOnly: 'Saved on this Mac only',
   },

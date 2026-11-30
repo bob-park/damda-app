@@ -15,6 +15,8 @@ export default function TabBar() {
   const activeTabId = useStore((s) => s.activeTabId);
   const openPage = useStore((s) => s.openPage);
   const closeTab = useStore((s) => s.closeTab);
+  const outlineCollapsed = useStore((s) => s.outlineCollapsed);
+  const toggleOutline = useStore((s) => s.toggleOutline);
   const showError = useStore((s) => s.showError);
 
   // hooks
@@ -120,6 +122,23 @@ export default function TabBar() {
         onClick={() => createPage(undefined)}
       >
         <Icon name="plus" size={14} />
+      </button>
+      <div className="flex-1" />
+      <button
+        type="button"
+        aria-label={t.outline.toggle}
+        aria-pressed={!outlineCollapsed}
+        title={t.outline.toggle}
+        className={cx(
+          'mb-1 hidden size-6 shrink-0 cursor-pointer items-center justify-center rounded-md min-[1000px]:flex',
+          {
+            'bg-accent-subtle text-primary': !outlineCollapsed,
+            'text-muted hover:bg-subtle': outlineCollapsed,
+          },
+        )}
+        onClick={toggleOutline}
+      >
+        <Icon name="outline" size={14} />
       </button>
     </div>
   );

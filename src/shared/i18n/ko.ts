@@ -47,6 +47,11 @@ export const ko: Dict = {
     copy: '복사',
     copied: '복사됨',
   },
+  outline: {
+    title: '목차',
+    empty: '이 페이지의 제목이 여기에 표시돼요.',
+    toggle: '목차 보이기/숨기기',
+  },
   sync: {
     localOnly: '로컬에만 저장 중',
   },

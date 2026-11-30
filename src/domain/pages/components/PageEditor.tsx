@@ -7,6 +7,7 @@ import useResolvedTheme from '@/shared/hooks/useResolvedTheme';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
 import { useStore } from '@/shared/store/rootStore';
 import { normalizeFenceLanguages } from '@/utils/markdownFences';
+import { buildOutline } from '@/utils/outline';
 
 import { syntaxHighlighter } from '@blocknote/code-block';
 import { type PartialBlock, combineByGroup, filterSuggestionItems } from '@blocknote/core';
@@ -20,6 +21,7 @@ import {
   locales as multiColumnLocales,
 } from '@blocknote/xl-multi-column';
 
+import OutlinePanel from './OutlinePanel';
 import PageTitle from './PageTitle';
 import { codeBlock, schema } from './editorSchema';
 
@@ -96,7 +98,11 @@ function LoadedEditor({ page }: { page: Page }) {
   // ref
   const scrollerRef = useRef<HTMLDivElement>(null);
 
+  // state
+  const [outline, setOutline] = useState(() => buildOutline(page.content));
+
   // store
+  const outlineCollapsed = useStore((s) => s.outlineCollapsed);
   const showError = useStore((s) => s.showError);
 
   // hooks
@@ -134,6 +140,20 @@ function LoadedEditor({ page }: { page: Page }) {
 
   const { schedule } = useAutosave<unknown[]>((content) => savePageContent({ id: page.id, content }), SAVE_DELAY_MS);
 
+  // handle
+  const handleChange = () => {
+    schedule(editor.document);
+    setOutline(buildOutline(editor.document));
+  };
+
+  const handleOutlineSelect = (id: string) => {
+    editor.setTextCursorPosition(id, 'start');
+    editor.focus();
+    scrollerRef.current
+      ?.querySelector(`[data-id="${CSS.escape(id)}"]`)
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
+
   // memorize
   const getSlashMenuItems = useMemo(
     () => async (query: string) =>
@@ -145,20 +165,23 @@ function LoadedEditor({ page }: { page: Page }) {
   );
 
   return (
-    <div ref={scrollerRef} className="relative min-w-0 flex-1 overflow-y-auto select-text">
-      <div className="mx-auto w-full max-w-[860px] px-2 py-10">
-        <PageTitle page={page} onEnter={() => editor.focus()} />
-        <BlockNoteView
-          editor={editor}
-          theme={theme}
-          slashMenu={false}
-          className="damda-editor"
-          onChange={() => schedule(editor.document)}
-        >
-          <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
-        </BlockNoteView>
+    <div className="flex min-w-0 flex-1">
+      <div ref={scrollerRef} className="relative min-w-0 flex-1 overflow-y-auto select-text">
+        <div className="mx-auto w-full max-w-[860px] px-2 py-10">
+          <PageTitle page={page} onEnter={() => editor.focus()} />
+          <BlockNoteView
+            editor={editor}
+            theme={theme}
+            slashMenu={false}
+            className="damda-editor"
+            onChange={handleChange}
+          >
+            <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+          </BlockNoteView>
+        </div>
+        <CodeCopyButton scroller={scrollerRef} />
       </div>
-      <CodeCopyButton scroller={scrollerRef} />
+      {!outlineCollapsed && <OutlinePanel items={outline} scroller={scrollerRef} onSelect={handleOutlineSelect} />}
     </div>
   );
 }
