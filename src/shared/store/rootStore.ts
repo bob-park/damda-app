@@ -11,7 +11,7 @@ export const useStore = create<BoundState>()(
     immer((...a) => ({
       ...createErrorSlice(...a),
     })),
-    { name: 'app', enabled: import.meta.env.DEV },
+    { name: 'damda', enabled: import.meta.env.DEV },
   ),
 );
 

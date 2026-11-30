@@ -27,7 +27,7 @@ APPLE_API_KEY_PATH="$HOME/.config/apple/AuthKey_${APPLE_API_KEY}.p8"
 [ -f "$APPLE_API_KEY_PATH" ] || { echo "missing $APPLE_API_KEY_PATH" >&2; exit 1; }
 export APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
 
-REPO="bob-park/template-rust-app"
+REPO="bob-park/damda-app"
 VERSION=$(node -p 'require("./src-tauri/tauri.conf.json").version')
 TAG="v$VERSION"
 
@@ -46,7 +46,7 @@ yarn tauri build --bundles app,dmg --target aarch64-apple-darwin
 
 bundle="src-tauri/target/aarch64-apple-darwin/release/bundle"
 # Exact names: old versions' bundles stay in target/ after a version bump.
-dmg="$bundle/dmg/App_${VERSION}_aarch64.dmg"
+dmg="$bundle/dmg/Damda_${VERSION}_aarch64.dmg"
 [ -f "$dmg" ] || { echo "missing $dmg" >&2; exit 1; }
 
 # Tauri notarizes only the .app; notarize and staple the dmg too so Gatekeeper accepts it.
@@ -62,14 +62,14 @@ fi
 
 # --target main: the tag is cut from main, not the repo's default branch (often develop).
 gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
-  || gh release create "$TAG" -R "$REPO" --target main --draft --title "App $TAG" --notes "App $TAG"
+  || gh release create "$TAG" -R "$REPO" --target main --draft --title "Damda $TAG" --notes "Damda $TAG"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# The updater bundle is always named App.app.tar.gz; version it for the release.
-tarball="$work/App_${VERSION}_aarch64.app.tar.gz"
-cp "$bundle/macos/App.app.tar.gz" "$tarball"
-cp "$bundle/macos/App.app.tar.gz.sig" "$tarball.sig"
+# The updater bundle is always named Damda.app.tar.gz; version it for the release.
+tarball="$work/Damda_${VERSION}_aarch64.app.tar.gz"
+cp "$bundle/macos/Damda.app.tar.gz" "$tarball"
+cp "$bundle/macos/Damda.app.tar.gz.sig" "$tarball.sig"
 
 gh release upload "$TAG" -R "$REPO" --clobber "$dmg" "$tarball" "$tarball.sig"
 echo "Draft $TAG updated with the macOS build."

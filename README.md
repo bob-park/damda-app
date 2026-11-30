@@ -1,4 +1,4 @@
-# template-rust-app
+# Damda
 
 Tauri 2 데스크톱 앱 템플릿이다. Rust와 React(TypeScript)로 만든다. 요구사항만 건네면 AI 에이전트가 [AGENTS.md](AGENTS.md)의 구성과 규칙을 읽고 바로 구현을 시작할 수 있게 구성했다.
 
@@ -34,28 +34,9 @@ yarn dotenv -e .env.development.local -- yarn tauri dev
 - [에이전트 가이드 (AGENTS.md)](AGENTS.md): 구조, 규칙, 워크플로
 - [디자인](docs/design/): 모든 UI 작업 전에 본다
 
-## 새 앱으로 만들 때 바꿀 것
+## 이름
 
-자리표시자 이름은 `App` / `com.bobpark.app` / `template-rust-app` / `bob-park/template-rust-app`이다.
-
-- [ ] `package.json`: `name`
-- [ ] `src-tauri/Cargo.toml`: `[package] name`, `[lib] name` (`template_rust_app_lib`)
-- [ ] `src-tauri/src/main.rs`: `template_rust_app_lib::run()`의 lib 이름
-- [ ] `src-tauri/tauri.conf.json`:
-  - `productName`, `identifier`, 창 `title`
-  - `plugins.updater.endpoints`의 저장소 경로
-  - `plugins.updater.pubkey`: [릴리스 절차](docs/release.md#처음-한-번)에서 생성 (같은 내용을 `src-tauri/updater.key.pub`으로 커밋)
-- [ ] `scripts/release-macos.sh`, `scripts/release-windows.ps1`, `scripts/latest-json.mjs`:
-  - `REPO`
-  - 번들 파일 이름의 `App_` / `App.app` 접두어 (productName과 같아야 한다)
-  - 릴리스 제목 `App $TAG`
-- [ ] `scripts/load-updater-key-macos.sh`의 `APP_NAME`, `scripts/load-updater-key-windows.ps1`의 `$AppName` (키체인·자격 증명 관리자 항목 이름 `tauri-updater-<이름>`)
-- [ ] `bump-version-up.sh`: `CRATE_NAME` (Cargo.lock의 패키지 이름)
-- [ ] `index.html`: `<title>`
-- [ ] `src/shared/store/rootStore.ts`: zustand devtools의 `name`
-- [ ] `app-icon.svg`를 바꾼 뒤 `yarn tauri icon app-icon.svg`를 실행한다. 트레이 아이콘은 `src-tauri/icons/tray.png`(macOS 템플릿 이미지)다.
-- [ ] `docs/design/`: 앱 디자인 문서
-- [ ] `src/shared/i18n/*.ts`, `src-tauri/src/app/i18n.rs`: 앱 문구
+`Damda` (productName) / `com.bobpark.damda` (identifier) / `damda-app` (패키지) / `bob-park/damda-app` (저장소). Mac 전용이며 라이선스는 [GPL-3.0](LICENSE)이다.
 
 ## GitHub 설정
 

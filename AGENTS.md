@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Agent-agnostic guide for `template-rust-app`, a Tauri 2 desktop-app template (Rust + React). Detailed rules are split into topic files under [`docs/agents/`](docs/agents/), so an agent loads only what a task needs.
+Agent-agnostic guide for `damda-app`, a Tauri 2 desktop-app template (Rust + React). Detailed rules are split into topic files under [`docs/agents/`](docs/agents/), so an agent loads only what a task needs.
 
 Each topic doc opens with YAML frontmatter (`title`, `scope`, `applies_to`, `related`) and a one-line TL;DR blockquote. Skimming the first few lines tells you whether it applies.
 

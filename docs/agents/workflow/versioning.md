@@ -13,7 +13,7 @@ related:
 
 ## Files carrying the version
 
-`src-tauri/tauri.conf.json` (source of truth) · `package.json` · `src-tauri/Cargo.toml` (`[package]`) · `src-tauri/Cargo.lock` (the `template-rust-app` entry).
+`src-tauri/tauri.conf.json` (source of truth) · `package.json` · `src-tauri/Cargo.toml` (`[package]`) · `src-tauri/Cargo.lock` (the `damda-app` entry).
 
 ## `bump-version-up.sh`
 

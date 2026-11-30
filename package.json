@@ -1,5 +1,6 @@
 {
-  "name": "template-rust-app",
+  "name": "damda-app",
+  "license": "GPL-3.0-only",
   "private": true,
   "version": "0.0.1",
   "type": "module",

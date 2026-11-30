@@ -38,4 +38,4 @@ Always use Yarn 4.18.1 (mise). A global Yarn 1 rewrites `yarn.lock`.
 - **It's a tray app:** closing windows doesn't quit. Quit from the tray before rerunning `yarn tauri dev`; otherwise single-instance just focuses the old process.
 - **The updater** only runs in release builds.
 - **After adding a JS dependency:** the first dev load may show a transient "Invalid hook call" while Vite re-optimizes deps. It is gone after the automatic reload.
-- **Dev data** lives in `~/Library/Application Support/com.bobpark.app/app.db` (macOS) or `%APPDATA%\com.bobpark.app\` (Windows). Delete it to start fresh.
+- **Dev data** lives in `~/Library/Application Support/com.bobpark.damda/app.db` (macOS) or `%APPDATA%\com.bobpark.damda\` (Windows). Delete it to start fresh.

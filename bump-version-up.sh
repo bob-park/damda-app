@@ -15,7 +15,7 @@ TAURI_CONF="src-tauri/tauri.conf.json"
 PACKAGE_JSON="package.json"
 CARGO_TOML="src-tauri/Cargo.toml"
 CARGO_LOCK="src-tauri/Cargo.lock"
-CRATE_NAME="template-rust-app"
+CRATE_NAME="damda-app"
 
 for f in "$TAURI_CONF" "$PACKAGE_JSON" "$CARGO_TOML" "$CARGO_LOCK"; do
     if [ ! -f "$f" ]; then

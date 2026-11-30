@@ -2463,6 +2463,36 @@ __metadata:
   languageName: node
   linkType: hard
 
+"damda-app@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "damda-app@workspace:."
+  dependencies:
+    "@bob-park/eslint-config-bobpark": "npm:1.0.0"
+    "@bob-park/prettier-config-bobpark": "npm:1.0.0"
+    "@tailwindcss/vite": "npm:^4"
+    "@tanstack/react-query": "npm:^5"
+    "@tanstack/react-query-devtools": "npm:^5"
+    "@tauri-apps/api": "npm:^2.12.5"
+    "@tauri-apps/cli": "npm:^2.12.6"
+    "@types/node": "npm:^26"
+    "@types/react": "npm:^19.3.0"
+    "@types/react-dom": "npm:^19.3.0"
+    "@vitejs/plugin-react": "npm:^6.3.0"
+    classnames: "npm:^2.5.1"
+    daisyui: "npm:^5.8.2"
+    dotenv-cli: "npm:^11.1.0"
+    eslint: "npm:^9"
+    immer: "npm:^11.2.10"
+    prettier: "npm:^3"
+    react: "npm:^19.3.1"
+    react-dom: "npm:^19.3.1"
+    tailwindcss: "npm:^4"
+    typescript: "npm:^6"
+    vite: "npm:^8"
+    zustand: "npm:^5.1.0"
+  languageName: unknown
+  linkType: soft
+
 "damerau-levenshtein@npm:^1.0.8":
   version: 1.0.8
   resolution: "damerau-levenshtein@npm:1.0.8"
@@ -5470,36 +5500,6 @@ __metadata:
   checksum: 10c0/1311f6be85a8157ac4c9147bae43e13923d2a1aae15e4aa1bd5239e4e03d2cf53cfe103dde7f35832fbb4c938b042856bc8e9a0afd29abd05e2d1608788c4fea
   languageName: node
   linkType: hard
-
-"template-rust-app@workspace:.":
-  version: 0.0.0-use.local
-  resolution: "template-rust-app@workspace:."
-  dependencies:
-    "@bob-park/eslint-config-bobpark": "npm:1.0.0"
-    "@bob-park/prettier-config-bobpark": "npm:1.0.0"
-    "@tailwindcss/vite": "npm:^4"
-    "@tanstack/react-query": "npm:^5"
-    "@tanstack/react-query-devtools": "npm:^5"
-    "@tauri-apps/api": "npm:^2.12.5"
-    "@tauri-apps/cli": "npm:^2.12.6"
-    "@types/node": "npm:^26"
-    "@types/react": "npm:^19.3.0"
-    "@types/react-dom": "npm:^19.3.0"
-    "@vitejs/plugin-react": "npm:^6.3.0"
-    classnames: "npm:^2.5.1"
-    daisyui: "npm:^5.8.2"
-    dotenv-cli: "npm:^11.1.0"
-    eslint: "npm:^9"
-    immer: "npm:^11.2.10"
-    prettier: "npm:^3"
-    react: "npm:^19.3.1"
-    react-dom: "npm:^19.3.1"
-    tailwindcss: "npm:^4"
-    typescript: "npm:^6"
-    vite: "npm:^8"
-    zustand: "npm:^5.1.0"
-  languageName: unknown
-  linkType: soft
 
 "tinyglobby@npm:^0.2.12, tinyglobby@npm:^0.2.13, tinyglobby@npm:^0.2.15, tinyglobby@npm:^0.2.17":
   version: 0.2.17

@@ -1,10 +1,11 @@
 [package]
-name = "template-rust-app"
+name = "damda-app"
 version = "0.0.1"
 edition = "2024"
+license = "GPL-3.0-only"
 
 [lib]
-name = "template_rust_app_lib"
+name = "damda_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

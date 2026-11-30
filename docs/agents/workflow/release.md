@@ -14,8 +14,8 @@ related:
 ## Steps
 
 1. The version is already bumped on `develop` ([versioning](versioning.md)). Merge `develop` into `main`.
-2. On macOS (Apple Silicon), run `scripts/release-macos.sh`. It uploads the dmg, `App_<v>_aarch64.app.tar.gz` and its `.sig` to the draft release `v<v>`.
-3. On Windows, run `pwsh scripts/release-windows.ps1`. It uploads `App_<v>_x64-setup.exe` and its `.sig`.
+2. On macOS (Apple Silicon), run `scripts/release-macos.sh`. It uploads the dmg, `Damda_<v>_aarch64.app.tar.gz` and its `.sig` to the draft release `v<v>`.
+3. On Windows, run `pwsh scripts/release-windows.ps1`. It uploads `Damda_<v>_x64-setup.exe` and its `.sig`.
 4. Write the release notes; they become the update notes. Then run `node scripts/latest-json.mjs v<v>`.
 5. Publish with `gh release edit v<v> --draft=false`.
 

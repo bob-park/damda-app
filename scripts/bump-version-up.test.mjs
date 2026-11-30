@@ -8,13 +8,13 @@ import { test } from "node:test";
 
 const SCRIPT = new URL("../bump-version-up.sh", import.meta.url).pathname;
 
-function fixture(version, crate = "template-rust-app") {
+function fixture(version, crate = "damda-app") {
   const dir = mkdtempSync(join(tmpdir(), "bump-"));
   mkdirSync(join(dir, "src-tauri"));
   copyFileSync(SCRIPT, join(dir, "bump-version-up.sh"));
-  writeFileSync(join(dir, "src-tauri/tauri.conf.json"), `{\n  "productName": "App",\n  "version": "${version}",\n  "identifier": "com.bobpark.app"\n}\n`);
-  writeFileSync(join(dir, "package.json"), `{\n  "name": "template-rust-app",\n  "version": "${version}",\n  "dependencies": {\n    "react": "^19.3.0"\n  }\n}\n`);
-  writeFileSync(join(dir, "src-tauri/Cargo.toml"), `[package]\nname = "template-rust-app"\nversion = "${version}"\nedition = "2024"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n`);
+  writeFileSync(join(dir, "src-tauri/tauri.conf.json"), `{\n  "productName": "Damda",\n  "version": "${version}",\n  "identifier": "com.bobpark.damda"\n}\n`);
+  writeFileSync(join(dir, "package.json"), `{\n  "name": "damda-app",\n  "version": "${version}",\n  "dependencies": {\n    "react": "^19.3.0"\n  }\n}\n`);
+  writeFileSync(join(dir, "src-tauri/Cargo.toml"), `[package]\nname = "damda-app"\nversion = "${version}"\nedition = "2024"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n`);
   writeFileSync(join(dir, "src-tauri/Cargo.lock"), `[[package]]\nname = "serde"\nversion = "1.0.0"\n\n[[package]]\nname = "${crate}"\nversion = "${version}"\ndependencies = [\n "serde",\n]\n`);
   return dir;
 }
@@ -27,8 +27,8 @@ function assertVersion(dir, version) {
   const [conf, pkg, toml, lock] = snapshot(dir);
   assert.equal(JSON.parse(conf).version, version);
   assert.equal(JSON.parse(pkg).version, version);
-  assert.match(toml, new RegExp(`\\[package\\]\\nname = "template-rust-app"\\nversion = "${version}"`));
-  assert.match(lock, new RegExp(`name = "template-rust-app"\\nversion = "${version}"`));
+  assert.match(toml, new RegExp(`\\[package\\]\\nname = "damda-app"\\nversion = "${version}"`));
+  assert.match(lock, new RegExp(`name = "damda-app"\\nversion = "${version}"`));
 }
 
 test("patch by default", () => {
