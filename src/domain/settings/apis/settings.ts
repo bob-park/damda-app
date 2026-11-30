@@ -1,8 +1,9 @@
 import type { LocalePref, ThemePref } from '@/domain/settings/apis/settings.dto';
 import call from '@/shared/api';
 
-export async function getGreeting() {
-  return call<string>('get_greeting');
+/** Shows the settings window, creating nothing new if it is already open. */
+export async function openSettings() {
+  return call<void>('open_settings');
 }
 
 export async function getTheme() {

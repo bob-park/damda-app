@@ -23,6 +23,27 @@ export const ko: Dict = {
     ready: (v: string) => `버전 ${v} 준비됨`,
     failed: '업데이트 확인 실패',
   },
+  nav: {
+    pages: '페이지',
+    settings: '설정',
+    toggleSidebar: '사이드바 보이기/숨기기',
+  },
+  pages: {
+    untitled: '제목 없음',
+    newPage: '새 페이지',
+    newSubpage: '하위 페이지 추가',
+    empty: '아직 페이지가 없어요.',
+    nothingOpen: '열린 페이지가 없어요. 사이드바에서 고르거나 새 페이지를 만드세요.',
+    closeTab: '탭 닫기',
+    rowMenu: '페이지 메뉴',
+    moveUp: '위로 이동',
+    moveDown: '아래로 이동',
+    indent: '들여쓰기',
+    outdent: '내어쓰기',
+  },
+  sync: {
+    localOnly: '로컬에만 저장 중',
+  },
   errors: {
     INVALID_INPUT: '허용되지 않는 값이에요.',
     NOT_FOUND: '페이지를 찾을 수 없습니다.',

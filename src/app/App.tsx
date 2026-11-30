@@ -1,17 +1,59 @@
-import Greeting from '@/domain/settings/components/Greeting';
-import useSettingsShortcut from '@/shared/hooks/useSettingsShortcut';
+import { useEffect } from 'react';
 
+import TabBar from '@/domain/pages/components/TabBar';
+import { usePages } from '@/domain/pages/queries/pages';
+import ErrorAlert from '@/shared/components/error/ErrorAlert';
+import useSettingsShortcut from '@/shared/hooks/useSettingsShortcut';
+import { useI18n } from '@/shared/providers/i18n/I18nProvider';
+import { useStore } from '@/shared/store/rootStore';
+import { ancestorIds } from '@/utils/pageTree';
+
+import Rail from './_components/Rail';
+import Sidebar from './_components/Sidebar';
+
+/** Main window: icon rail, page tree, tabs, and the open page. */
 export default function App() {
+  // store
+  const activeTabId = useStore((s) => s.activeTabId);
+  const sidebarCollapsed = useStore((s) => s.sidebarCollapsed);
+  const pruneTabs = useStore((s) => s.pruneTabs);
+  const expand = useStore((s) => s.expand);
+
   // hooks
+  const { t } = useI18n();
   useSettingsShortcut();
 
+  // queries
+  const { pages, isLoading } = usePages();
+
+  // useEffect
+  useEffect(() => {
+    // Restored tabs can point at pages that no longer exist.
+    if (!isLoading) {
+      pruneTabs(pages.map((page) => page.id));
+    }
+  }, [pages, isLoading, pruneTabs]);
+
+  useEffect(() => {
+    // Keep the open page visible in the tree.
+    if (activeTabId) {
+      expand(ancestorIds(pages, activeTabId));
+    }
+  }, [pages, activeTabId, expand]);
+
   return (
-    <main className="bg-base-100 flex h-full items-center justify-center p-6">
-      <div className="border-base-300 bg-card w-full max-w-sm rounded-xl border">
-        <div className="flex flex-col items-center gap-4 px-4 py-8 text-center">
-          <Greeting />
+    <div className="bg-base-100 flex h-full">
+      <Rail />
+      {!sidebarCollapsed && <Sidebar />}
+      <main className="flex min-w-0 flex-1 flex-col">
+        <TabBar />
+        <div className="px-4 pt-4 empty:hidden">
+          <ErrorAlert />
         </div>
-      </div>
-    </main>
+        <div id="page-panel" role="tabpanel" className="flex min-h-0 flex-1">
+          {!activeTabId && <p className="text-muted m-auto max-w-xs text-center">{t.pages.nothingOpen}</p>}
+        </div>
+      </main>
+    </div>
   );
 }

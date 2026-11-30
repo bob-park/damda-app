@@ -22,6 +22,27 @@ export const en = {
     ready: (v: string) => `Version ${v} is ready`,
     failed: 'Update check failed',
   },
+  nav: {
+    pages: 'Pages',
+    settings: 'Settings',
+    toggleSidebar: 'Show or hide the sidebar',
+  },
+  pages: {
+    untitled: 'Untitled',
+    newPage: 'New page',
+    newSubpage: 'Add a subpage',
+    empty: 'No pages yet.',
+    nothingOpen: 'No page is open. Pick one in the sidebar, or create a new page.',
+    closeTab: 'Close tab',
+    rowMenu: 'Page actions',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    indent: 'Indent',
+    outdent: 'Outdent',
+  },
+  sync: {
+    localOnly: 'Saved on this Mac only',
+  },
   /** Keyed by `AppError.code` (src-tauri/src/shared/error.rs). */
   errors: {
     INVALID_INPUT: "That value isn't allowed.",

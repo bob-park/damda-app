@@ -1,0 +1,166 @@
+import { type KeyboardEvent, useMemo, useState } from 'react';
+
+import { usePageCreate, usePageMove, usePages } from '@/domain/pages/queries/pages';
+import Icon from '@/shared/components/icon/Icon';
+import { useI18n } from '@/shared/providers/i18n/I18nProvider';
+import { useStore } from '@/shared/store/rootStore';
+import { type DropZone, type MoveAction, buildTree, dropTarget, moveTarget, visibleRows } from '@/utils/pageTree';
+
+import PageTreeRow from './PageTreeRow';
+
+const focusRow = (id: string) => document.getElementById(`tree-${id}`)?.focus();
+
+/** The sidebar's page tree: open, create, expand, and move pages by drag or from the row menu. */
+export default function PageTree() {
+  // state
+  const [focusedId, setFocusedId] = useState<string>();
+  const [dragId, setDragId] = useState<string>();
+  const [drop, setDrop] = useState<{ id: string; zone: DropZone }>();
+
+  // store
+  const activeTabId = useStore((s) => s.activeTabId);
+  const expandedIds = useStore((s) => s.expandedIds);
+  const openPage = useStore((s) => s.openPage);
+  const toggleExpanded = useStore((s) => s.toggleExpanded);
+  const expand = useStore((s) => s.expand);
+  const showError = useStore((s) => s.showError);
+
+  // hooks
+  const { t } = useI18n();
+
+  // queries
+  const { pages, isLoading } = usePages();
+  const { createPage } = usePageCreate({
+    onSuccess: (page) => {
+      if (page.parentId) {
+        expand([page.parentId]);
+      }
+
+      openPage(page.id);
+    },
+    onError: showError,
+  });
+  const { movePage } = usePageMove({ onError: showError });
+
+  // memorize
+  const rows = useMemo(() => visibleRows(buildTree(pages), new Set(expandedIds)), [pages, expandedIds]);
+
+  // handle
+  const tabStopId = rows.some((row) => row.page.id === focusedId) ? focusedId : (activeTabId ?? rows[0]?.page.id);
+
+  const handleMove = (id: string, action: MoveAction) => {
+    const target = moveTarget(pages, id, action);
+
+    if (!target) {
+      return;
+    }
+
+    if (action === 'indent' && target.parentId) {
+      expand([target.parentId]);
+    }
+
+    movePage({ id, ...target });
+  };
+
+  const handleDrop = () => {
+    const target = dragId && drop && dropTarget(pages, dragId, drop.id, drop.zone);
+
+    if (dragId && drop && target) {
+      if (drop.zone === 'inside') {
+        expand([drop.id]);
+      }
+
+      movePage({ id: dragId, ...target });
+    }
+
+    setDragId(undefined);
+    setDrop(undefined);
+  };
+
+  const handleKeyDown = (e: KeyboardEvent, index: number) => {
+    const { page, children } = rows[index];
+    const isExpanded = expandedIds.includes(page.id);
+
+    const focusAt = (i: number) => {
+      const row = rows[i];
+
+      if (row) {
+        setFocusedId(row.page.id);
+        focusRow(row.page.id);
+      }
+    };
+
+    switch (e.key) {
+      case 'ArrowDown':
+        focusAt(index + 1);
+        break;
+      case 'ArrowUp':
+        focusAt(index - 1);
+        break;
+      case 'ArrowRight':
+        if (children.length > 0 && !isExpanded) {
+          toggleExpanded(page.id);
+        } else if (children.length > 0) {
+          focusAt(index + 1);
+        }
+        break;
+      case 'ArrowLeft':
+        if (children.length > 0 && isExpanded) {
+          toggleExpanded(page.id);
+        } else {
+          focusAt(rows.findIndex((row) => row.page.id === page.parentId));
+        }
+        break;
+      case 'Enter':
+        openPage(page.id, e.metaKey);
+        break;
+      default:
+        return;
+    }
+
+    e.preventDefault();
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1 p-2">
+      <button
+        type="button"
+        className="text-muted hover:bg-subtle flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5"
+        onClick={() => createPage(undefined)}
+      >
+        <Icon name="plus" size={14} />
+        {t.pages.newPage}
+      </button>
+      {rows.length === 0 && !isLoading ? (
+        <p className="text-muted px-1.5 py-1">{t.pages.empty}</p>
+      ) : (
+        <div role="tree" aria-label={t.nav.pages} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {rows.map((node, index) => (
+            <PageTreeRow
+              key={node.page.id}
+              node={node}
+              expanded={expandedIds.includes(node.page.id)}
+              active={node.page.id === activeTabId}
+              focusable={node.page.id === tabStopId}
+              dropZone={drop?.id === node.page.id && dragId !== node.page.id ? drop.zone : undefined}
+              canMove={(action) => moveTarget(pages, node.page.id, action) !== undefined}
+              onOpen={(newTab) => openPage(node.page.id, newTab)}
+              onToggle={() => toggleExpanded(node.page.id)}
+              onAddChild={() => createPage(node.page.id)}
+              onMove={(action) => handleMove(node.page.id, action)}
+              onFocus={() => setFocusedId(node.page.id)}
+              onKeyDown={(e) => handleKeyDown(e, index)}
+              onDragStart={() => setDragId(node.page.id)}
+              onDragOver={(zone) => setDrop({ id: node.page.id, zone })}
+              onDrop={handleDrop}
+              onDragEnd={() => {
+                setDragId(undefined);
+                setDrop(undefined);
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

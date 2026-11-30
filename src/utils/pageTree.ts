@@ -65,3 +65,96 @@ export function buildTree(pages: PageMeta[]): TreeNode[] {
 export function displayTitle(title: string, untitled: string): string {
   return title.trim() ? title : untitled;
 }
+
+/** The rows a tree shows: every node whose ancestors are all expanded, in display order. */
+export function visibleRows(tree: TreeNode[], expanded: Set<string>): TreeNode[] {
+  return tree.flatMap((node) => [node, ...(expanded.has(node.page.id) ? visibleRows(node.children, expanded) : [])]);
+}
+
+export type MoveAction = 'up' | 'down' | 'indent' | 'outdent';
+export type DropZone = 'before' | 'after' | 'inside';
+
+/** Arguments of `move_page`: the new parent (none = top level) and the sibling to sit before (none = last). */
+export interface MoveTarget {
+  parentId?: string;
+  beforeId?: string;
+}
+
+interface Level {
+  siblings: TreeNode[];
+  index: number;
+}
+
+/** The sibling lists from the top level down to `id`, as displayed (an orphan counts as top level). */
+function findPath(nodes: TreeNode[], id: string): Level[] | undefined {
+  for (const [index, node] of nodes.entries()) {
+    if (node.page.id === id) {
+      return [{ siblings: nodes, index }];
+    }
+
+    const rest = findPath(node.children, id);
+
+    if (rest) {
+      return [{ siblings: nodes, index }, ...rest];
+    }
+  }
+
+  return undefined;
+}
+
+const idAt = (level: Level | undefined, offset = 0) => level?.siblings[level.index + offset]?.page.id;
+
+/** Where a keyboard move puts `id`, or undefined when the move is impossible. */
+export function moveTarget(pages: PageMeta[], id: string, action: MoveAction): MoveTarget | undefined {
+  const path = findPath(buildTree(pages), id);
+  const level = path?.at(-1);
+
+  if (!path || !level) {
+    return undefined;
+  }
+
+  const parent = path.at(-2);
+  const isFirst = level.index === 0;
+  const isLast = level.index === level.siblings.length - 1;
+
+  switch (action) {
+    case 'up':
+      return isFirst ? undefined : { parentId: idAt(parent), beforeId: idAt(level, -1) };
+    case 'down':
+      return isLast ? undefined : { parentId: idAt(parent), beforeId: idAt(level, 2) };
+    case 'indent':
+      return isFirst ? undefined : { parentId: idAt(level, -1), beforeId: undefined };
+    case 'outdent':
+      return parent ? { parentId: idAt(path.at(-3)), beforeId: idAt(parent, 1) } : undefined;
+  }
+}
+
+/** Where dropping `draggedId` on a zone of the `targetId` row puts it. */
+export function dropTarget(
+  pages: PageMeta[],
+  draggedId: string,
+  targetId: string,
+  zone: DropZone,
+): MoveTarget | undefined {
+  const path = findPath(buildTree(pages), targetId);
+  const level = path?.at(-1);
+
+  if (!path || !level || draggedId === targetId) {
+    return undefined;
+  }
+
+  if (zone === 'inside') {
+    return { parentId: targetId, beforeId: undefined };
+  }
+
+  const parentId = idAt(path.at(-2));
+
+  if (zone === 'before') {
+    return { parentId, beforeId: targetId };
+  }
+
+  // The server drops the dragged page from the sibling list first, so it can't be the anchor.
+  const next = level.siblings.slice(level.index + 1).find((node) => node.page.id !== draggedId);
+
+  return { parentId, beforeId: next?.page.id };
+}
