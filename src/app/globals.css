@@ -272,6 +272,22 @@
 }
 
 /*
+ * Find in page: every match, and the one the find bar is on. Colors are forced because a
+ * match can sit on syntax-colored spans in a code block, which is dark in both themes.
+ */
+.damda-editor .find-match,
+.damda-editor .find-match * {
+  background-color: var(--tag-yellow-bg);
+  color: var(--tag-yellow-fg) !important;
+}
+
+.damda-editor .find-current,
+.damda-editor .find-current * {
+  background-color: var(--color-warning);
+  color: var(--color-warning-content) !important;
+}
+
+/*
  * The language of a code block (top left). BlockNote hides this picker until the block is
  * hovered and then shows it half-transparent, so nobody finds it: here it is always a visible
  * label that reads as a button. The code block is dark in both themes, hence the fixed whites.

@@ -2965,6 +2965,8 @@ __metadata:
     eslint: "npm:^9"
     immer: "npm:^11.2.10"
     prettier: "npm:^3"
+    prosemirror-state: "npm:^1.4.4"
+    prosemirror-view: "npm:^1.42.5"
     react: "npm:^19.3.1"
     react-dom: "npm:^19.3.1"
     tailwindcss: "npm:^4"

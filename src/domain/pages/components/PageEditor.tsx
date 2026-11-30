@@ -36,6 +36,7 @@ import PageTitle from './PageTitle';
 import { damdaSlashItems } from './blocks/slashItems';
 import RowProperties from './database/RowProperties';
 import { codeBlock, schema } from './editorSchema';
+import { findExtension } from './findExtension';
 
 const SAVE_DELAY_MS = 1000;
 /** How long the "make it a bookmark" offer stays after a web address is pasted. */
@@ -139,7 +140,7 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
   // would throw away what was typed since the page loaded.
   const editor = useCreateBlockNote({
     schema,
-    extensions: [syntaxHighlighter],
+    extensions: [syntaxHighlighter, findExtension],
     dropCursor: multiColumnDropCursor,
     dictionary: { ...locales[locale], multi_column: multiColumnLocales[locale] },
     initialContent: page.content.length > 0 ? (page.content as PartialBlock[]) : undefined,
