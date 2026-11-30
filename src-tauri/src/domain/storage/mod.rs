@@ -3,6 +3,7 @@
 pub mod commands;
 pub mod location;
 pub mod model;
+pub mod tracker;
 
 pub use model::{CloudAvailability, Mode, StorageStatus};
 
@@ -66,6 +67,33 @@ pub fn move_to_icloud(
     Ok(cloud)
 }
 
+/// Conflict copies or backups, newest first. Empty while the notes are on this Mac only.
+pub fn versions(kind: tracker::Kind) -> Vec<tracker::Version> {
+    tracker::with(|t| t.versions(kind)).unwrap_or_default()
+}
+
+/// Puts a stored version back as the page (the current one becomes a backup) and reindexes.
+pub fn restore_version(
+    conn: &Connection,
+    notes: &Path,
+    kind: tracker::Kind,
+    ws_id: &str,
+    page_id: &str,
+    at: u64,
+    now_ms: u64,
+) -> AppResult<()> {
+    tracker::with(|t| t.restore(kind, ws_id, page_id, at, now_ms))
+        .ok_or_else(|| AppError::InvalidInput("the notes are not in iCloud".into()))??;
+    workspaces::reindex_all(conn, notes)
+}
+
+/// Drops a conflict copy: the page stays as it is.
+pub fn discard_conflict(ws_id: &str, page_id: &str, at: u64) -> AppResult<()> {
+    tracker::with(|t| t.discard_conflict(ws_id, page_id, at))
+        .ok_or_else(|| AppError::InvalidInput("the notes are not in iCloud".into()))??;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -125,5 +153,45 @@ mod tests {
         assert_eq!(mode(&conn).unwrap(), Mode::Local);
         assert!(data.join("notes/format.json").exists());
         assert!(!home.join("Library").exists());
+    }
+
+    /// The only test that uses the app-wide tracker (others would race for it).
+    #[test]
+    fn page_saves_survive_the_icloud_folder_going_away_and_coming_back() {
+        use crate::domain::pages;
+        let (dir, conn, data, _home) = setup();
+        let notes = data.join("notes");
+        let ws = workspaces::list(&conn).unwrap()[0].id.clone();
+        let page = pages::create(&conn, &notes, &ws, None).unwrap();
+        tracker::activate(tracker::Tracker::start(&notes, &data.join("sync"), 1));
+        let text = |s: &str| serde_json::json!([{ "type": "paragraph", "content": s }]);
+        pages::save_content(&conn, &notes, &page.id, text("online")).unwrap();
+
+        let aside = dir.path().join("away");
+        std::fs::rename(&notes, &aside).unwrap();
+        pages::save_content(&conn, &notes, &page.id, text("offline")).unwrap();
+        pages::rename(&conn, &notes, &page.id, "Typed offline").unwrap();
+        let read = pages::get(&conn, &notes, &page.id).unwrap();
+        assert_eq!(
+            (read.title.as_str(), &read.content),
+            ("Typed offline", &text("offline"))
+        );
+        // A page nobody touched while away can still be read, from the last known copy.
+        assert!(!notes.exists());
+
+        std::fs::rename(&aside, &notes).unwrap();
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        assert!(tracker::with(|t| t.scan(later, 2)).unwrap().is_empty());
+        let file = std::fs::read_to_string(
+            notes
+                .join("workspaces")
+                .join(&ws)
+                .join("pages")
+                .join(format!("{}.json", page.id)),
+        )
+        .unwrap();
+        assert!(file.contains("Typed offline") && file.contains("offline"));
+        assert_eq!(tracker::with(|t| t.problems()), Some(0));
+        assert!(versions(tracker::Kind::Conflict).is_empty());
     }
 }

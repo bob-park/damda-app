@@ -37,6 +37,14 @@ pub fn run() {
             // creating it here would put a plain folder where iCloud Drive belongs.
             let reachable = mode == storage::Mode::Local
                 || storage::location::availability(&home) == storage::CloudAvailability::Available;
+            if mode == storage::Mode::Icloud {
+                // Before the index is built: saves parked earlier are written back first.
+                storage::tracker::activate(storage::tracker::Tracker::start(
+                    &notes_dir,
+                    &data_dir.join("sync"),
+                    storage::commands::now_ms(),
+                ));
+            }
             if reachable {
                 let default_workspace =
                     app::i18n::labels(app::i18n::resolve(settings::locale(&conn)?))
@@ -57,6 +65,7 @@ pub fn run() {
             app::window::build_all(app)?;
             app::tray::create(app.handle())?;
             app::updater::spawn_periodic(app.handle().clone());
+            app::sync::spawn(app.handle().clone());
             Ok(())
         })
         .on_window_event(app::window::hide_on_close)
@@ -78,6 +87,10 @@ pub fn run() {
             settings::commands::set_auto_update,
             storage::commands::storage_status,
             storage::commands::move_to_icloud,
+            storage::commands::list_versions,
+            storage::commands::restore_version,
+            storage::commands::discard_conflict,
+            storage::commands::ack_page_change,
             workspaces::commands::list_workspaces,
             workspaces::commands::create_workspace,
             workspaces::commands::rename_workspace,

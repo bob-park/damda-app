@@ -3,6 +3,8 @@ export interface Autosave<T> {
   schedule: (value: T) => void;
   /** Saves a pending value now. Does nothing when there is none. */
   flush: () => void;
+  /** Whether a value is still waiting to be saved. */
+  isPending: () => boolean;
 }
 
 /**
@@ -34,5 +36,6 @@ export function createAutosave<T>(save: (value: T) => unknown, delayMs: number):
       timer = setTimeout(flush, delayMs);
     },
     flush,
+    isPending: () => pending !== undefined,
   };
 }

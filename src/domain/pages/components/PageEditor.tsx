@@ -1,12 +1,13 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
 import { fetchLinkPreview } from '@/domain/bookmarks/apis/bookmarks';
 import { attachmentUrl, openAttachment, saveAttachment } from '@/domain/pages/apis/pages';
 import type { Page } from '@/domain/pages/apis/pages.dto';
-import { usePage, usePageContentSave, usePages } from '@/domain/pages/queries/pages';
+import { pageQueryKey, usePage, usePageContentSave, usePages } from '@/domain/pages/queries/pages';
 import { openExternal } from '@/domain/settings/apis/settings';
+import { ackPageChange } from '@/domain/storage/apis/storage';
 import useAutosave from '@/shared/hooks/useAutosave';
 import useResolvedTheme from '@/shared/hooks/useResolvedTheme';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -27,6 +28,7 @@ import {
   multiColumnDropCursor,
   locales as multiColumnLocales,
 } from '@blocknote/xl-multi-column';
+import { listen } from '@tauri-apps/api/event';
 
 import OutlinePanel from './OutlinePanel';
 import PageTitle from './PageTitle';
@@ -110,7 +112,7 @@ function CodeCopyButton({ scroller }: { scroller: RefObject<HTMLDivElement | nul
   );
 }
 
-function LoadedEditor({ page }: { page: Page }) {
+function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) {
   // ref
   const scrollerRef = useRef<HTMLDivElement>(null);
   // The editor is created once; its paste handler reaches the current setter through this.
@@ -183,9 +185,29 @@ function LoadedEditor({ page }: { page: Page }) {
   const { pages } = usePages();
   const { savePageContent } = usePageContentSave();
 
-  const { schedule } = useAutosave<unknown[]>((content) => savePageContent({ id: page.id, content }), SAVE_DELAY_MS);
+  const { schedule, isPending } = useAutosave<unknown[]>(
+    (content) => savePageContent({ id: page.id, content }),
+    SAVE_DELAY_MS,
+  );
 
   // useEffect
+  useEffect(() => {
+    // This editor shows the file as it is now; see `storage::tracker` (Rust).
+    void ackPageChange(page.id);
+
+    // Another Mac changed this page. With nothing typed and unsaved, show the new text.
+    // Otherwise keep typing: the save keeps the other version as a conflict copy.
+    const unlisten = listen<string[]>('storage://pages-changed', (e) => {
+      if (e.payload.includes(page.id) && !isPending()) {
+        onReload();
+      }
+    });
+
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, [page.id, isPending, onReload]);
+
   useEffect(() => {
     offerRef.current = setOffer;
   }, []);
@@ -355,8 +377,20 @@ export default function PageEditor({ pageId }: { pageId: string }) {
   const closeTab = useStore((s) => s.closeTab);
   const showError = useStore((s) => s.showError);
 
+  // state
+  // Bumped to build the editor again from the page file.
+  const [nonce, setNonce] = useState(0);
+
+  // hooks
+  const queryClient = useQueryClient();
+
   // queries
   const { page, error } = usePage(pageId);
+
+  // handle
+  const handleReload = useCallback(() => {
+    void queryClient.refetchQueries({ queryKey: pageQueryKey(pageId) }).then(() => setNonce((n) => n + 1));
+  }, [queryClient, pageId]);
 
   // useEffect
   useEffect(() => {
@@ -372,5 +406,5 @@ export default function PageEditor({ pageId }: { pageId: string }) {
     return <div className="flex-1" />;
   }
 
-  return <LoadedEditor page={page} />;
+  return <LoadedEditor key={nonce} page={page} onReload={handleReload} />;
 }

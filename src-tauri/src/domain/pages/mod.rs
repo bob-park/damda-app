@@ -12,6 +12,7 @@ pub mod store;
 
 pub use model::{Page, PageKind, PageMeta};
 
+use crate::domain::storage::tracker;
 use crate::domain::{search, workspaces};
 use crate::shared::error::{AppError, AppResult};
 use rusqlite::Connection;
@@ -282,6 +283,10 @@ pub fn save_content(
     if !content.is_array() {
         return Err(AppError::InvalidInput("content must be an array".into()));
     }
+    // This replaces the whole text. If another Mac changed the page and the editor never
+    // showed that, its version is kept as a conflict instead of vanishing under this save.
+    let ws_id = meta_of(conn, id)?.workspace_id;
+    tracker::with(|t| t.guard_overwrite(&ws_id, id, now() as u64));
     mutate(conn, notes, id, |p| p.content = content)
 }
 

@@ -220,6 +220,17 @@ export const ko: Dict = {
     confirmTitle: '노트를 iCloud Drive로 옮길까요?',
     confirmBody:
       '노트를 iCloud Drive의 Damda 폴더로 복사하고, 그때부터 그 폴더를 사용해요. 이 Mac에 있던 사본은 그대로 남겨 둬요.',
+    conflicts: '같은 페이지의 두 가지 버전',
+    conflictsHint:
+      '두 곳에서 함께 바뀐 페이지예요. 페이지에는 이 Mac의 버전이 보이고, 다른 버전은 고르실 때까지 여기에 보관해요.',
+    keepMine: '이 Mac 버전 유지',
+    keepMineOf: (title: string) => `“${title}”의 이 Mac 버전 유지`,
+    useOther: '다른 버전 사용',
+    useOtherOf: (title: string) => `“${title}”의 다른 버전 사용`,
+    backups: '이전 버전',
+    backupsHint: '다른 Mac의 변경으로 바뀌거나 지워지기 전의 페이지예요. 30일 동안, 페이지마다 10개까지 보관해요.',
+    restore: '복원',
+    restoreOf: (title: string) => `“${title}”의 이 버전 복원`,
     available: '',
     noDrive: 'iCloud Drive가 꺼져 있어요. 시스템 설정 › Apple 계정 › iCloud에서 켜 주세요.',
     noAccess:

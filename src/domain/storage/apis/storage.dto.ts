@@ -1,3 +1,14 @@
+/** A stored version of a page: a conflict copy or a backup. Mirrors `storage::tracker::Version`. */
+export interface PageVersion {
+  workspaceId: string;
+  pageId: string;
+  /** When it was stored (unix ms). With the two ids it names the version. */
+  at: number;
+  title: string;
+}
+
+export type VersionKind = 'conflict' | 'backup';
+
 /** Mirrors `domain::storage::StorageStatus` (src-tauri). */
 export interface StorageStatus {
   mode: 'local' | 'icloud';

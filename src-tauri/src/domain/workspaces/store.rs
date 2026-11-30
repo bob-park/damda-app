@@ -142,7 +142,9 @@ pub fn write(notes_dir: &Path, ws: &Workspace) -> AppResult<()> {
     let dir = dir_of(notes_dir, &ws.id)?;
     fs::create_dir_all(dir.join("pages"))?;
     let bytes = serde_json::to_vec_pretty(ws).map_err(io::Error::from)?;
-    write_atomic(&dir.join("workspace.json"), &bytes)
+    write_atomic(&dir.join("workspace.json"), &bytes)?;
+    crate::domain::storage::tracker::own_write(&dir.join("workspace.json"));
+    Ok(())
 }
 
 /// Removes a workspace whose `pages/` and `attachments/` hold no file at all. A workspace with

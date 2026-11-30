@@ -24,5 +24,6 @@ pub fn write(ws_dir: &Path, file: &TagFile) -> AppResult<()> {
     out.write_all(&bytes)?;
     out.sync_all()?;
     fs::rename(&tmp, &path)?;
+    crate::domain::storage::tracker::own_write(&path);
     Ok(())
 }

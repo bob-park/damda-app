@@ -219,6 +219,18 @@ export const en = {
     confirmTitle: 'Move your notes to iCloud Drive?',
     confirmBody:
       'Your notes are copied to the Damda folder in iCloud Drive, and Damda uses that folder from then on. The copy on this Mac is kept.',
+    conflicts: 'Two versions of the same page',
+    conflictsHint:
+      'These pages were changed in two places. The page shows this Mac’s version; the other one is kept here until you choose.',
+    keepMine: 'Keep this Mac’s',
+    keepMineOf: (title: string) => `Keep this Mac’s version of “${title}”`,
+    useOther: 'Use the other',
+    useOtherOf: (title: string) => `Use the other version of “${title}”`,
+    backups: 'Earlier versions',
+    backupsHint:
+      'What a page was before a change from another Mac replaced or removed it. Kept for 30 days, ten per page.',
+    restore: 'Restore',
+    restoreOf: (title: string) => `Restore this version of “${title}”`,
     available: '',
     noDrive: 'iCloud Drive is off. Turn it on in System Settings › Apple Account › iCloud.',
     noAccess:

@@ -92,3 +92,17 @@ test('a value scheduled after a failed save replaces the failed one', async () =
 
   assert.deepEqual(attempts, ['a', 'ab']);
 });
+
+test('isPending tells whether a value is waiting to be saved', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+
+  const autosave = createAutosave<string>(() => undefined, 1000);
+
+  assert.equal(autosave.isPending(), false);
+  autosave.schedule('a');
+  assert.equal(autosave.isPending(), true);
+  mock.timers.tick(1000);
+  assert.equal(autosave.isPending(), false);
+
+  mock.timers.reset();
+});

@@ -2,6 +2,7 @@
 //! (`workspaces::store::dir_of`). Owns the file layout; no SQL, no `tauri`.
 
 use crate::domain::pages::model::{Page, is_valid_id};
+use crate::domain::storage::tracker;
 use crate::shared::error::{AppError, AppResult};
 use std::fs;
 use std::io::{self, Write};
@@ -31,15 +32,24 @@ pub fn write(root: &Path, page: &Page) -> AppResult<()> {
     let tmp = path.with_extension("json.tmp");
     // Pretty-printed so iCloud conflict copies can be diffed by a person.
     let bytes = serde_json::to_vec_pretty(page).map_err(io::Error::from)?;
-    let mut file = fs::File::create(&tmp)?;
-    file.write_all(&bytes)?;
-    file.sync_all()?;
-    fs::rename(&tmp, &path)?;
+    let written = fs::File::create(&tmp).and_then(|mut file| {
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        fs::rename(&tmp, &path)
+    });
+    match written {
+        Ok(()) => tracker::own_write(&path),
+        // The iCloud folder is away: the save waits on this Mac until it is back.
+        Err(_) if tracker::park(&path, &bytes) => {}
+        Err(e) => return Err(e.into()),
+    }
     Ok(())
 }
 
 pub fn read(root: &Path, id: &str) -> AppResult<Page> {
-    let bytes = match fs::read(page_path(root, id)?) {
+    let path = page_path(root, id)?;
+    // A save that is still waiting for the iCloud folder is the page's latest version.
+    let bytes = match tracker::offline(&path).map_or_else(|| fs::read(&path), Ok) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             return Err(AppError::NotFound(format!("page {id}")));
@@ -56,9 +66,13 @@ pub fn read(root: &Path, id: &str) -> AppResult<Page> {
 
 /// Deletes one page file. A file that is already gone is fine.
 pub fn remove(root: &Path, id: &str) -> AppResult<()> {
-    match fs::remove_file(page_path(root, id)?) {
+    let path = page_path(root, id)?;
+    match fs::remove_file(&path) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
-        _ => Ok(()),
+        _ => {
+            tracker::own_remove(&path);
+            Ok(())
+        }
     }
 }
 
