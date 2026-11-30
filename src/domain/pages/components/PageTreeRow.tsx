@@ -135,7 +135,8 @@ export default function PageTreeRow({
       onKeyDown={onKeyDown}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', page.id);
+        // A private type: dropped on the editor by accident, it carries no text to insert.
+        e.dataTransfer.setData('application/x-damda-page', page.id);
         onDragStart();
       }}
       onDragOver={handleDragOver}

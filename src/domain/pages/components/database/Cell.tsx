@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { PageMeta } from '@/domain/pages/apis/pages.dto';
-import { usePagePropertiesPatch, usePageRename } from '@/domain/pages/queries/pages';
+import { usePagePropertiesPatch, usePageRename, usePageTrash } from '@/domain/pages/queries/pages';
 import PageTags from '@/domain/tags/components/PageTags';
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -31,6 +31,8 @@ function TextField({
     <input
       type={type}
       aria-label={label}
+      // Rust refuses a value over 16 KB; stop well before that, where the user can see it.
+      maxLength={4000}
       value={draft ?? value}
       className={INPUT}
       onChange={(e) => setDraft(e.target.value)}
@@ -71,6 +73,8 @@ export default function Cell({ row, property, onOptionsChange }: CellProps) {
   // queries
   const { patchProperties } = usePagePropertiesPatch();
   const { renamePage } = usePageRename();
+  // Rows are not in the sidebar tree, so this is where one is removed. It can be restored from the trash.
+  const { trashPage } = usePageTrash();
 
   // handle
   const value = cellValue(row, property);
@@ -87,7 +91,8 @@ export default function Cell({ row, property, onOptionsChange }: CellProps) {
             value={row.title}
             label={label}
             onSave={(title) => {
-              void renamePage({ id: row.id, title });
+              // A failure shows in the error banner (the mutation cache reports it).
+              void renamePage({ id: row.id, title }).catch(() => undefined);
             }}
           />
           <button
@@ -99,6 +104,15 @@ export default function Cell({ row, property, onOptionsChange }: CellProps) {
           >
             <Icon name="page" size={12} />
             {t.database.open}
+          </button>
+          <button
+            type="button"
+            aria-label={t.database.trashRow(row.title || t.pages.untitled)}
+            title={t.pages.moveToTrash}
+            className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 group-focus-within/cell:opacity-100 group-hover/cell:opacity-100"
+            onClick={() => trashPage(row.id)}
+          >
+            <Icon name="trash" size={12} />
           </button>
         </div>
       );

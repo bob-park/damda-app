@@ -122,6 +122,7 @@ export const ko: Dict = {
     ascending: '오름차순',
     descending: '내림차순',
     open: '열기',
+    trashRow: (title: string) => `“${title}” 휴지통으로 이동`,
     openRow: (title: string) => `“${title}” 열기`,
     cell: (property: string, row: string) => `“${row}”의 ${property}`,
     dateStart: (label: string) => `${label}, 시작`,

@@ -57,8 +57,61 @@ function Popover({ label, count, children }: { label: string; count?: number; ch
   );
 }
 
+/**
+ * The value of a filter. It keeps its own draft and saves when the user leaves it or presses
+ * Enter: saving the whole definition on every keystroke would fight the typing (and break
+ * Hangul composition) while the save round-trips.
+ */
+function ValueField({
+  type,
+  label,
+  value,
+  onSave,
+}: {
+  type: string;
+  label: string;
+  value: string;
+  onSave: (v: string) => void;
+}) {
+  // state
+  const [draft, setDraft] = useState<string>();
+
+  return (
+    <input
+      type={type}
+      aria-label={label}
+      placeholder={label}
+      maxLength={200}
+      className={`${FIELD} flex-1`}
+      value={draft ?? value}
+      onChange={(e) => {
+        // A date is picked, not typed: save it at once.
+        if (type === 'date') {
+          onSave(e.target.value);
+        } else {
+          setDraft(e.target.value);
+        }
+      }}
+      onBlur={() => {
+        if (draft !== undefined && draft !== value) {
+          onSave(draft);
+        }
+
+        setDraft(undefined);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 interface ViewToolbarProps {
   db: DatabaseDef;
+  /** The workspace's tags, to filter the tags property by. */
+  tags: { id: string; name: string }[];
   view: ViewDef;
   onViewChange: (change: Partial<Omit<ViewDef, 'id'>>) => void;
   onAddProperty: (type: PropertyType) => void;
@@ -66,7 +119,7 @@ interface ViewToolbarProps {
 }
 
 /** Filter, sort, grouping and visible properties of the current view, and "New row". */
-export default function ViewToolbar({ db, view, onViewChange, onAddProperty, onNewRow }: ViewToolbarProps) {
+export default function ViewToolbar({ db, tags, view, onViewChange, onAddProperty, onNewRow }: ViewToolbarProps) {
   // hooks
   const { t } = useI18n();
 
@@ -90,7 +143,8 @@ export default function ViewToolbar({ db, view, onViewChange, onAddProperty, onN
           const ops = opsFor(target?.type ?? 'text');
 
           return (
-            <div key={`${filter.propertyId}-${i}`} className="flex items-center gap-1">
+            // Keyed by position only: changing the property must not remount the row and drop focus.
+            <div key={i} className="flex items-center gap-1">
               <select
                 aria-label={t.database.property}
                 className={`${FIELD} w-24`}
@@ -123,7 +177,7 @@ export default function ViewToolbar({ db, view, onViewChange, onAddProperty, onN
               </select>
               {NO_VALUE.includes(filter.op) ? (
                 <span className="flex-1" />
-              ) : target?.type === 'select' || target?.type === 'multiSelect' ? (
+              ) : target?.type === 'select' || target?.type === 'multiSelect' || target?.type === 'tags' ? (
                 <select
                   aria-label={t.database.value}
                   className={`${FIELD} flex-1`}
@@ -131,20 +185,18 @@ export default function ViewToolbar({ db, view, onViewChange, onAddProperty, onN
                   onChange={(e) => setFilter(i, { value: e.target.value || undefined })}
                 >
                   <option value="">{t.database.any}</option>
-                  {(target.options ?? []).map((option) => (
+                  {(target.type === 'tags' ? tags : (target.options ?? [])).map((option) => (
                     <option key={option.id} value={option.id}>
                       {option.name}
                     </option>
                   ))}
                 </select>
               ) : (
-                <input
+                <ValueField
                   type={target?.type === 'date' ? 'date' : 'text'}
-                  aria-label={t.database.value}
-                  placeholder={t.database.value}
-                  className={`${FIELD} flex-1`}
+                  label={t.database.value}
                   value={filter.value ?? ''}
-                  onChange={(e) => setFilter(i, { value: e.target.value || undefined })}
+                  onSave={(value) => setFilter(i, { value: value || undefined })}
                 />
               )}
               <button
@@ -177,7 +229,7 @@ export default function ViewToolbar({ db, view, onViewChange, onAddProperty, onN
       </Popover>
       <Popover label={t.database.sort} count={view.sorts.length}>
         {view.sorts.map((sort, i) => (
-          <div key={`${sort.propertyId}-${i}`} className="flex items-center gap-1">
+          <div key={i} className="flex items-center gap-1">
             <select
               aria-label={t.database.property}
               className={`${FIELD} flex-1`}

@@ -375,3 +375,39 @@ test('views can be added, changed and removed, but the last one stays', () => {
   assert.equal(removeView(two, two.views[1].id).views.length, 1);
   assert.equal(removeView(db, 'v'), db);
 });
+
+test('a filter whose operator no longer fits the property type is ignored', () => {
+  // "When" was a date with a "before" filter, "OK" a checkbox with "checked"; both became text.
+  const retyped: DatabaseDef = {
+    ...db,
+    properties: db.properties.map((p) => (p.id === 'when' || p.id === 'ok' ? { ...p, type: 'text' } : p)),
+  };
+  const all = ['r1', 'r2', 'r3', 'r4'];
+
+  assert.deepEqual(
+    ids(applyView(rows, retyped, view({ filters: [{ propertyId: 'when', op: 'before', value: '2026-12-01' }] }), ctx)),
+    all,
+  );
+  assert.deepEqual(ids(applyView(rows, retyped, view({ filters: [{ propertyId: 'ok', op: 'checked' }] }), ctx)), all);
+  // A text filter left on a property that became a checkbox.
+  const toCheckbox: DatabaseDef = {
+    ...db,
+    properties: db.properties.map((p) => (p.id === 'note' ? { ...p, type: 'checkbox' } : p)),
+  };
+
+  assert.deepEqual(
+    ids(applyView(rows, toCheckbox, view({ filters: [{ propertyId: 'note', op: 'contains', value: 'x' }] }), ctx)),
+    all,
+  );
+});
+
+test('a filter on an option or tag that no longer exists is ignored', () => {
+  const all = ['r1', 'r2', 'r3', 'r4'];
+
+  assert.deepEqual(filtered('status', 'is', 'deleted-option'), all);
+  assert.deepEqual(filtered('status', 'isNot', 'deleted-option'), all);
+  assert.deepEqual(filtered('kinds', 'contains', 'deleted-option'), all);
+  assert.deepEqual(filtered('tags', 'contains', 'deleted-tag'), all);
+  // A tag that exists still filters.
+  assert.deepEqual(filtered('tags', 'notContains', 't1'), ['r2', 'r3']);
+});

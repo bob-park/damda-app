@@ -98,7 +98,9 @@ export default function BoardView({ rows, db, view, tags }: BoardViewProps) {
                   className="border-base-300 bg-card flex cursor-grab flex-col gap-1 rounded-lg border p-2"
                   onDragStart={(e) => {
                     e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('text/plain', row.id);
+                    // A private type: the board may sit inside a page (the inline block), and
+                    // the editor around it would insert plain text dropped on it.
+                    e.dataTransfer.setData('application/x-damda-row', row.id);
                     setDragId(row.id);
                   }}
                   onDragEnd={() => {

@@ -282,8 +282,11 @@ export function useDatabaseUpdate({ onSuccess, onError }: QueryMutationHandle<Pa
       queryClient.setQueryData<Page>(pageQueryKey(id), (prev) => prev && { ...prev, database });
     },
     onSuccess: (data) => {
-      queryClient.setQueryData<Page>(pageQueryKey(data.id), data);
-      patchList(queryClient, data);
+      // An older reply must not overwrite a newer optimistic definition: while another save
+      // of this kind is still on its way, the cache already shows what the user did last.
+      if (queryClient.isMutating({ mutationKey: ['pages', 'database', 'update'] }) <= 1) {
+        queryClient.setQueryData<Page>(pageQueryKey(data.id), data);
+      }
 
       onSuccess?.(data);
     },
@@ -327,7 +330,10 @@ export function usePagePropertiesPatch({ onSuccess, onError }: QueryMutationHand
       );
     },
     onSuccess: (data) => {
-      patchList(queryClient, data);
+      // Same rule as for the definition: the last edit wins on screen, not the last reply.
+      if (queryClient.isMutating({ mutationKey: ['pages', 'properties', 'patch'] }) <= 1) {
+        patchList(queryClient, data);
+      }
 
       onSuccess?.(data);
     },

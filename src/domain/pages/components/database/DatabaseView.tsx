@@ -142,6 +142,7 @@ export default function DatabaseView({ pageId, embedded = false }: DatabaseViewP
           />
           <ViewToolbar
             db={db}
+            tags={tags}
             view={view}
             onViewChange={(change) => save(updateView(db, view.id, change))}
             onAddProperty={(type: PropertyType) => save(addProperty(db, type, t.database.types[type], newId))}

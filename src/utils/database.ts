@@ -228,6 +228,23 @@ function matches(row: RowLike, property: PropertyDef, filter: Filter, tags: TagL
   const value = cellValue(row, property);
   const needle = filter.value ?? '';
 
+  // The property changed type since the filter was made: the rule no longer means anything.
+  if (!opsFor(property.type).some((op) => op === filter.op)) {
+    return true;
+  }
+
+  // Likewise a rule about an option or a tag that has been deleted since.
+  const known =
+    property.type === 'select' || property.type === 'multiSelect'
+      ? (property.options ?? []).map((option) => option.id)
+      : property.type === 'tags'
+        ? tags.map((tag) => tag.id)
+        : undefined;
+
+  if (known && needle !== '' && !known.includes(needle)) {
+    return true;
+  }
+
   switch (filter.op) {
     case 'isEmpty':
       return isEmpty(value);

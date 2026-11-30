@@ -121,6 +121,7 @@ export const en = {
     ascending: 'Ascending',
     descending: 'Descending',
     open: 'Open',
+    trashRow: (title: string) => `Move “${title}” to the trash`,
     openRow: (title: string) => `Open “${title}”`,
     cell: (property: string, row: string) => `${property} of “${row}”`,
     dateStart: (label: string) => `${label}, start`,
