@@ -38,7 +38,7 @@ export default function TrashPanel() {
           <button
             type="button"
             disabled={isEmptying}
-            className="text-error hover:bg-error/10 cursor-pointer rounded-md px-1.5 py-0.5 text-[12px] font-semibold disabled:cursor-default disabled:opacity-50"
+            className="text-error hover:bg-base-100 cursor-pointer rounded-md px-1.5 py-0.5 text-[12px] font-semibold disabled:cursor-default disabled:opacity-50"
             onClick={() => setEmptying(true)}
           >
             {t.trash.emptyAll}

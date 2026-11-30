@@ -15,6 +15,8 @@ interface CodeLanguageMenuProps {
 }
 
 interface Target {
+  /** The label that opened the list; focus goes back to it. */
+  select: HTMLSelectElement;
   blockId: string;
   current: string;
   top: number;
@@ -68,6 +70,7 @@ export default function CodeLanguageMenu({ scroller, languages, onChoose }: Code
       setText('');
       setActive(0);
       setTarget({
+        select,
         blockId,
         current: select.value,
         top: box.bottom - outer.top + el.scrollTop + 4,
@@ -99,15 +102,28 @@ export default function CodeLanguageMenu({ scroller, languages, onChoose }: Code
   const found = matchLanguages(languages, text);
   const index = Math.min(active, Math.max(found.length - 1, 0));
 
+  /** Closes the list and puts the keyboard back where it came from. */
+  const close = () => {
+    setTarget(undefined);
+    // After the block re-renders with its new language, the label may be a new element.
+    requestAnimationFrame(() => {
+      const label = target.select.isConnected
+        ? target.select
+        : scroller.current?.querySelector<HTMLSelectElement>(`[data-id="${CSS.escape(target.blockId)}"] select`);
+
+      label?.focus();
+    });
+  };
+
   const choose = (key: string) => {
     onChoose(target.blockId, key);
-    setTarget(undefined);
+    close();
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      setTarget(undefined);
+      close();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % Math.max(found.length, 1));

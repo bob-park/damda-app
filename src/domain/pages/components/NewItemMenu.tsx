@@ -68,7 +68,7 @@ export default function NewItemMenu({ onNewPage, onNewDatabase }: NewItemMenuPro
           ref={menuRef}
           role="menu"
           aria-label={t.pages.newItem}
-          className="border-base-300 bg-card motion-safe:animate-pop absolute top-8 left-0 z-20 flex min-w-48 origin-top-left flex-col rounded-xl border p-1 shadow-lg"
+          className="border-base-300 bg-card motion-safe:animate-pop absolute inset-x-0 top-8 z-20 flex origin-top-left flex-col rounded-xl border p-1 shadow-lg"
           onKeyDown={handleKeyDown}
         >
           {ITEMS.map((item, i) => (

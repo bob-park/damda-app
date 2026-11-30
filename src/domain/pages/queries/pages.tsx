@@ -194,14 +194,16 @@ function useTrashMutation(
   const { mutate, isPending } = useMutation<string[], AppError, string>({
     mutationKey: ['pages', key],
     mutationFn,
-    onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
-      await queryClient.invalidateQueries({ queryKey: ['pages', 'trash'] });
-
+    onSuccess: (data) => {
       handle.onSuccess?.(data);
     },
     onError: (err) => {
       handle.onError?.(err);
+    },
+    // Also after a failure: emptying the trash may have deleted some pages before it stopped.
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'list'] });
+      await queryClient.invalidateQueries({ queryKey: ['pages', 'trash'] });
     },
   });
 

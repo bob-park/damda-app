@@ -85,6 +85,7 @@ fn collect(blocks: &Value, out: &mut String) {
 
 /// Every string inside a JSON value, one per line.
 /// One option of a select or multi-select column.
+#[derive(Debug, PartialEq)]
 pub struct OptionInfo {
     pub name: String,
     pub color: String,

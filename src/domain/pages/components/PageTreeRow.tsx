@@ -257,7 +257,7 @@ export default function PageTreeRow({
           <button
             type="button"
             role="menuitem"
-            className="text-error hover:bg-error/10 flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left"
+            className="text-error hover:bg-subtle flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left"
             onClick={() => {
               setMenuOpen(false);
               onTrash();

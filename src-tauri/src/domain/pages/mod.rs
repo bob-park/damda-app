@@ -40,10 +40,12 @@ fn meta_of(conn: &Connection, id: &str) -> AppResult<PageMeta> {
 }
 
 /// The option names of the database `page` is a row of (empty for any other page).
-fn option_names_for(root: &Path, page: &Page) -> search::OptionNames {
+fn option_names_for(conn: &Connection, root: &Path, page: &Page) -> search::OptionNames {
+    // The index answers "is it a row?" without a file read: this runs on every save.
     let parent = page
         .parent_id
         .as_deref()
+        .filter(|id| meta_of(conn, id).is_ok_and(|m| m.kind == PageKind::Database))
         .and_then(|id| store::read(root, id).ok());
     search::option_names(parent.as_ref().and_then(|p| p.database.as_ref()))
 }
@@ -69,7 +71,7 @@ fn mutate(
     store::write(&root, &page)?;
     let meta = page.meta(&ws_id);
     repository::upsert(conn, &meta)?;
-    search::index_page(conn, &ws_id, &page, &option_names_for(&root, &page))?;
+    search::index_page(conn, &ws_id, &page, &option_names_for(conn, &root, &page))?;
     Ok(meta)
 }
 
@@ -114,6 +116,14 @@ pub fn import(conn: &Connection, notes: &Path, ws_id: &str, page: Imported) -> A
             last.unwrap_or(0.0) + 1.0
         }
     };
+    // What `tags::into_properties` set aside on the page it replaces is not Notion's to drop.
+    let mut extra = page.extra;
+    if existing.is_some()
+        && let Ok(old) = store::read(&root, &page.id)
+        && let Some(kept) = old.extra.get("legacyTags")
+    {
+        extra.entry("legacyTags").or_insert_with(|| kept.clone());
+    }
     let page = Page {
         id: page.id,
         parent_id: page.parent_id,
@@ -129,12 +139,12 @@ pub fn import(conn: &Connection, notes: &Path, ws_id: &str, page: Imported) -> A
         database: page.database,
         properties: page.properties,
         content: page.content,
-        extra: page.extra,
+        extra,
     };
     store::write(&root, &page)?;
     let meta = page.meta(ws_id);
     repository::upsert(conn, &meta)?;
-    search::index_page(conn, ws_id, &page, &option_names_for(&root, &page))?;
+    search::index_page(conn, ws_id, &page, &option_names_for(conn, &root, &page))?;
     Ok(meta)
 }
 
@@ -265,7 +275,7 @@ pub fn create(
     };
     store::write(&root, &page)?;
     repository::upsert(conn, &page.meta(ws_id))?;
-    search::index_page(conn, ws_id, &page, &option_names_for(&root, &page))?;
+    search::index_page(conn, ws_id, &page, &option_names_for(conn, &root, &page))?;
     Ok(page)
 }
 
@@ -336,14 +346,20 @@ pub fn set_database(
     if meta_of(conn, id)?.kind != PageKind::Database {
         return Err(AppError::InvalidInput("the page is not a database".into()));
     }
+    let before = search::option_names(get(conn, notes, id)?.database.as_ref());
     let meta = mutate(conn, notes, id, |p| p.database = Some(database.clone()))?;
-    // The rows are found by their options' names, which may have just changed.
-    let root = workspaces::store::dir_of(notes, &meta.workspace_id)?;
+    // The rows are found by their options' names. Only when those changed (not for a sort or a
+    // filter) are the rows indexed again, and then in one transaction.
     let names = search::option_names(Some(&database));
-    for row in repository::siblings(conn, &meta.workspace_id, Some(id))? {
-        if let Ok(page) = store::read(&root, &row.id) {
-            search::index_page(conn, &meta.workspace_id, &page, &names)?;
+    if names != before {
+        let root = workspaces::store::dir_of(notes, &meta.workspace_id)?;
+        let tx = conn.unchecked_transaction()?;
+        for row in repository::siblings(&tx, &meta.workspace_id, Some(id))? {
+            if let Ok(page) = store::read(&root, &row.id) {
+                search::index_page(&tx, &meta.workspace_id, &page, &names)?;
+            }
         }
+        tx.commit()?;
     }
     get(conn, notes, id)
 }
@@ -448,6 +464,15 @@ pub fn move_to(
             "a page cannot be moved into itself or its own subpage".into(),
         ));
     }
+    // Under a database a page is one of its rows and leaves the tree. Reordering rows is fine.
+    if let Some(pid) = parent_id
+        && meta_of(conn, pid)?.kind == PageKind::Database
+        && meta_of(conn, id)?.parent_id.as_deref() != Some(pid)
+    {
+        return Err(AppError::InvalidInput(
+            "a page cannot be moved into a database".into(),
+        ));
+    }
     let mut siblings = repository::siblings(conn, &ws_id, parent_id)?;
     siblings.retain(|s| s.id != id);
 
@@ -503,7 +528,7 @@ fn rewrite(
     change(&mut page);
     store::write(root, &page)?;
     repository::upsert(conn, &page.meta(ws_id))?;
-    search::index_page(conn, ws_id, &page, &option_names_for(root, &page))
+    search::index_page(conn, ws_id, &page, &option_names_for(conn, root, &page))
 }
 
 /// Moves the page and everything below it to the trash. Returns the ids it moved; pages that
@@ -628,7 +653,10 @@ pub fn attachment_path(
 pub fn empty_trash(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<Vec<String>> {
     let mut deleted = Vec::new();
     for top in list_trash(conn, ws_id)? {
-        deleted.extend(purge(conn, notes, &top.id)?);
+        // Trashed on its own before its parent was: already deleted along with the parent.
+        if !deleted.contains(&top.id) {
+            deleted.extend(purge(conn, notes, &top.id)?);
+        }
     }
     Ok(deleted)
 }
@@ -642,7 +670,9 @@ pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>
             "only a page in the trash can be deleted for good".into(),
         ));
     }
-    let doomed = repository::subtree(conn, id)?;
+    let mut doomed = repository::subtree(conn, id)?;
+    // A page under it that is not in the trash (added on another Mac meanwhile) is a live note.
+    doomed.retain(|p| p.trashed_at.is_some());
     // An image or file block copied to another page still points into this page's folder.
     // Such a folder stays: losing a little disk space beats breaking a page that remains.
     let survivors: Vec<String> = store::read_all(&root)?
@@ -1800,5 +1830,87 @@ mod tests {
         set_database(&conn, dir.path(), &db, tags_db("ferris")).unwrap();
         assert_eq!(found(&["ferris"]), vec![a.clone()]);
         assert_eq!(found(&["rust"]), vec![c]);
+    }
+
+    #[test]
+    fn empty_trash_copes_with_a_subpage_trashed_before_its_parent() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let parent = create(&conn, dir.path(), &w, None).unwrap().id;
+        let child = create(&conn, dir.path(), &w, Some(&parent)).unwrap().id;
+        let other = create(&conn, dir.path(), &w, None).unwrap().id;
+        trash(&conn, dir.path(), &other).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        trash(&conn, dir.path(), &child).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        trash(&conn, dir.path(), &parent).unwrap();
+        assert_eq!(list_trash(&conn, &w).unwrap().len(), 3);
+
+        let mut deleted = empty_trash(&conn, dir.path(), &w).unwrap();
+        deleted.sort();
+
+        let mut expected = vec![parent, child, other];
+        expected.sort();
+        assert_eq!(deleted, expected);
+        assert!(list_trash(&conn, &w).unwrap().is_empty());
+    }
+
+    #[test]
+    fn purge_leaves_a_live_page_that_sits_under_a_trashed_one() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let parent = create(&conn, dir.path(), &w, None).unwrap().id;
+        trash(&conn, dir.path(), &parent).unwrap();
+        // Another Mac added a subpage while this one was trashing the parent.
+        let mut live = create(&conn, dir.path(), &w, None).unwrap();
+        live.parent_id = Some(parent.clone());
+        store::write(&ws_dir(dir.path()), &live).unwrap();
+        reindex(&conn, dir.path(), &w).unwrap();
+
+        assert_eq!(
+            purge(&conn, dir.path(), &parent).unwrap(),
+            vec![parent.clone()]
+        );
+
+        assert!(file(dir.path(), &live.id).exists());
+        // Still a page of the workspace (the tree shows a page whose parent is gone at the top).
+        let listed: Vec<String> = list(&conn, &w).unwrap().into_iter().map(|p| p.id).collect();
+        assert_eq!(listed, vec![live.id]);
+    }
+
+    #[test]
+    fn a_page_cannot_be_moved_into_a_database_but_rows_can_be_reordered() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def())
+            .unwrap()
+            .id;
+        let page = create(&conn, dir.path(), &w, None).unwrap().id;
+        let row_a = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        let row_b = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+
+        assert!(matches!(
+            move_to(&conn, dir.path(), &page, Some(&db), None),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(move_to(&conn, dir.path(), &row_b, Some(&db), Some(&row_a)).is_ok());
+    }
+
+    #[test]
+    fn import_keeps_the_tags_set_aside_by_the_conversion() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let id = "0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+        let mut first = imported(id, None, "Old");
+        first.extra.insert("legacyTags".into(), json!(["t1", "t2"]));
+        import(&conn, dir.path(), &w, first).unwrap();
+
+        import(&conn, dir.path(), &w, imported(id, None, "New")).unwrap();
+
+        let page = get(&conn, dir.path(), id).unwrap();
+        assert_eq!(
+            (page.title.as_str(), &page.extra["legacyTags"]),
+            ("New", &json!(["t1", "t2"]))
+        );
     }
 }

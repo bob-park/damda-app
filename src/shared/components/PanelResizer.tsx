@@ -70,7 +70,7 @@ export default function PanelResizer({ width, bounds, onChange, edge, label }: P
       tabIndex={0}
       title={label}
       className={cx(
-        'hover:bg-primary/40 focus-visible:bg-primary/40 absolute top-0 z-10 h-full w-1.5 cursor-col-resize touch-none focus-visible:outline-none',
+        'hover:bg-primary/40 focus-visible:bg-primary absolute top-0 z-10 h-full w-1.5 cursor-col-resize touch-none focus-visible:outline-none',
         edge === 'right' ? 'right-0' : 'left-0',
       )}
       onPointerDown={handlePointerDown}

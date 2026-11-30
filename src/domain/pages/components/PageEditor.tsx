@@ -333,7 +333,7 @@ function LoadedEditor({ page, onReload }: { page: Page; onReload: () => void }) 
   );
 
   return (
-    <div className="flex min-w-0 flex-1">
+    <div className="@container flex min-w-0 flex-1">
       <div ref={scrollerRef} className="relative min-w-0 flex-1 overflow-y-auto select-text">
         <div
           className="mx-auto w-full max-w-[1100px] px-2 py-10"

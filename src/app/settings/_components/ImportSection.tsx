@@ -19,7 +19,10 @@ type StepState = 'done' | 'now' | 'stopped' | 'waiting';
 /** One step of the import: a mark for its state, then its words. */
 function Step({ state, children }: { state: StepState; children: React.ReactNode }) {
   return (
-    <li className={cx('flex items-center gap-2', state === 'waiting' ? 'text-muted' : 'text-base-content')}>
+    <li
+      aria-current={state === 'now' ? 'step' : undefined}
+      className={cx('flex items-center gap-2', state === 'waiting' ? 'text-muted' : 'text-base-content')}
+    >
       <span
         aria-hidden="true"
         className={cx('flex size-4 shrink-0 items-center justify-center rounded-full border-2 text-[10px]', {
@@ -80,8 +83,8 @@ export default function ImportSection() {
   // Where the import stands. When it has finished well, everything found was done.
   const finishedWell = report !== undefined && !report.cancelled && !report.error;
   const done = finishedWell ? (progress?.found ?? report.pages) : (progress?.done ?? 0);
-  const found = progress?.found ?? done;
-  const finishedTitle = report?.error ? t.importer.stopped : report?.cancelled ? t.importer.cancelled : t.importer.done;
+  // Before the first report, what the import started from is what has been found.
+  const found = progress?.found ?? Math.max(done, startedWith ?? 0);
 
   // handle
   const handleImport = () => {
@@ -210,7 +213,7 @@ export default function ImportSection() {
               {(isRunning || (report && startedWith !== undefined)) && (
                 <div className="border-divider border-b py-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-semibold">{isRunning ? t.importer.importing : finishedTitle}</h3>
+                    {isRunning && <h3 className="font-semibold">{t.importer.importing}</h3>}
                     {isRunning && <Button onClick={cancelImport}>{t.importer.cancel}</Button>}
                   </div>
                   <ol className="mt-2.5 flex flex-col gap-1.5 text-[12px]">

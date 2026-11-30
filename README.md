@@ -12,7 +12,7 @@ Tauri 2 데스크톱 앱 템플릿이다. Rust와 React(TypeScript)로 만든다
 - **자동 업데이트**: GitHub Releases의 `latest.json`을 확인한다.
 - **다국어**(한국어/영어): 화면과 트레이·앱 메뉴에 모두 적용된다.
 - **릴리스 스크립트**: macOS는 서명·공증까지, Windows는 업데이터 서명만 하고 GitHub 릴리스에 올린다.
-- **버전 자동 올림**: `develop`에 PR이 머지되면 GitHub Actions가 버전을 올린다.
+- **버전 자동 올림**: `main`에 PR이 머지되면 GitHub Actions가 버전을 올린다.
 
 기술 스택:
 
@@ -40,7 +40,7 @@ yarn dotenv -e .env.development.local -- yarn tauri dev
 
 ## GitHub 설정
 
-- [ ] `develop` 브랜치를 만든다. PR은 기본으로 `develop`을 향하게 한다([브랜치 규칙](docs/agents/workflow/branching.md)).
-- [ ] Settings → Actions → General → Workflow permissions를 **Read and write**로 설정한다. `bump-version.yml`이 `develop`에 push하려면 필요하다.
-  - `develop`에 브랜치 보호가 있으면 GitHub Actions가 push할 수 있도록 예외를 둔다.
+- [ ] PR은 `main`을 향하게 한다([브랜치 규칙](docs/agents/workflow/branching.md)).
+- [ ] Settings → Actions → General → Workflow permissions를 **Read and write**로 설정한다. `bump-version.yml`이 `main`에 push하려면 필요하다.
+  - `main`에 브랜치 보호가 있으면 GitHub Actions가 push할 수 있도록 예외를 둔다.
 - [ ] `@bob-park/*` 패키지를 받으려면 개발자마다 `GITHUB_NPM_AUTH_TOKEN`이 필요하다(`read:packages`).

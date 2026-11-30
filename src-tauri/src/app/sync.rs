@@ -1,10 +1,11 @@
 //! Looks at the notes folder every few seconds while it is in iCloud, to pick up what
 //! another Mac changed. A timer, not a file watcher (decided with the user: no new dependency).
 
+use crate::app::i18n;
 use crate::app::state::AppState;
 use crate::domain::storage::commands::{PAGES_CHANGED, STORAGE_CHANGED, now_ms};
 use crate::domain::storage::tracker;
-use crate::domain::workspaces;
+use crate::domain::{settings, tags, workspaces};
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -22,6 +23,11 @@ pub fn spawn(app: AppHandle) {
                 continue;
             };
             if !outside.is_empty() {
+                // A file from a Mac on an older build may still carry page tags.
+                // (`conn` is held here: the labels come from it, not from `i18n::current`.)
+                let locale = settings::locale(&conn).unwrap_or(settings::LocalePref::System);
+                let column = i18n::labels(i18n::resolve(locale)).tags_column;
+                tags::into_properties_everywhere(&state.notes(), column);
                 if let Err(e) = workspaces::reindex_all(&conn, &state.notes()) {
                     log::warn!("reindex after an outside change failed: {e}");
                 }

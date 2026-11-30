@@ -298,5 +298,5 @@
 
 /* BlockNote removes the outline with !important; the ring is drawn as a shadow instead. */
 .damda-editor .bn-block-content[data-content-type='codeBlock'] > div > select:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-primary);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 85%);
 }

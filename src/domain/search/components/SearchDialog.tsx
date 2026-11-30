@@ -18,7 +18,7 @@ function Chip({ tag }: { tag: RowTag }) {
   return (
     <span
       style={tagStyle(tag.color)}
-      className="inline-flex h-[22px] max-w-40 shrink-0 items-center truncate rounded-md px-1.5 text-[12px]"
+      className="inline-block h-[22px] max-w-40 shrink-0 truncate rounded-md px-1.5 text-[12px] leading-[22px]"
     >
       {tag.name}
     </span>
@@ -61,7 +61,7 @@ export default function SearchDialog() {
   const index = Math.min(active, Math.max(total - 1, 0));
   const optionId = (i: number) =>
     i < tagHits.length
-      ? `search-tag-${tagHits[i].name}`
+      ? `search-tag-${i}`
       : hits[i - tagHits.length]
         ? `search-hit-${hits[i - tagHits.length].page.id}`
         : undefined;
@@ -172,7 +172,7 @@ export default function SearchDialog() {
             <div
               role="group"
               aria-label={t.search.tags}
-              className="border-divider flex shrink-0 flex-wrap gap-1 border-b px-4 py-2"
+              className="border-divider flex max-h-24 shrink-0 flex-wrap gap-1 overflow-y-auto overscroll-contain border-b px-4 py-2"
             >
               {tags.map((tag) => {
                 const on = tagNames.includes(tag.name);
@@ -184,7 +184,7 @@ export default function SearchDialog() {
                     aria-pressed={on}
                     aria-label={on ? t.search.tagOn(tag.name) : t.search.tagOff(tag.name)}
                     title={tag.name}
-                    className={cx('cursor-pointer rounded-md', { 'outline-primary outline-2': on })}
+                    className={cx('cursor-pointer rounded-md', { 'ring-primary ring-2': on })}
                     onClick={() => toggleSearchTag(tag.name)}
                   >
                     <Chip tag={tag} />
@@ -207,10 +207,9 @@ export default function SearchDialog() {
             {tagHits.map((tag, i) => (
               <li
                 key={tag.name}
-                id={`search-tag-${tag.name}`}
+                id={`search-tag-${i}`}
                 role="option"
                 aria-selected={i === index}
-                aria-label={t.search.tagOff(tag.name)}
                 className={cx('flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5', {
                   'bg-accent-subtle': i === index,
                 })}

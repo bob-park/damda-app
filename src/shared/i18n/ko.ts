@@ -59,7 +59,7 @@ export const ko: Dict = {
     uploadIcon: '이미지 올리기',
     linkMissing: '페이지를 찾을 수 없음',
     moveToTrash: '휴지통으로 이동',
-    confirmTrash: (title: string) => `“${title}”을(를) 휴지통으로 옮길까요?`,
+    confirmTrash: (title: string) => `“${title}” 페이지를 휴지통으로 옮길까요?`,
     confirmTrashBody: (subpages: number) =>
       subpages > 0
         ? `하위 페이지 ${subpages}개도 함께 옮겨져요. 휴지통에서 다시 꺼낼 수 있어요.`

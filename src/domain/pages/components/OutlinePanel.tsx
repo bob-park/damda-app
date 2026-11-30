@@ -62,10 +62,7 @@ export default function OutlinePanel({ items, scroller, onSelect }: OutlinePanel
 
   return (
     // The box keeps the width and the resize handle; the list inside it scrolls.
-    <div
-      className="border-base-300 relative hidden shrink-0 border-l min-[1000px]:flex"
-      style={{ width: outlineWidth }}
-    >
+    <div className="border-base-300 relative hidden shrink-0 border-l @[760px]:flex" style={{ width: outlineWidth }}>
       <PanelResizer
         width={outlineWidth}
         bounds={OUTLINE_WIDTH}
