@@ -236,6 +236,9 @@ function isEmpty(value: CellValue): boolean {
   return Array.isArray(value) && value.length === 0;
 }
 
+/** Operators that compare against nothing. */
+const NO_VALUE_OPS: string[] = ['isEmpty', 'isNotEmpty', 'checked', 'unchecked'];
+
 const isTagProperty = (property: PropertyDef) => property.type === 'select' || property.type === 'multiSelect';
 
 /**
@@ -402,8 +405,9 @@ export function clearTags(db: DatabaseDef, view: ViewDef): Filter[] {
 }
 
 /**
- * The filters the tag list cannot show as a checked tag (a title, a date, "is empty", …), with
- * their place in `view.filters`. They still apply, so the list shows them with a way to remove.
+ * The filters that narrow the rows but are not a checked tag (a title, a date, "is empty", …),
+ * with their place in `view.filters`. They still apply, so the list shows them with a way to
+ * remove.
  */
 export function otherFilters(
   db: DatabaseDef,
@@ -412,7 +416,10 @@ export function otherFilters(
   return view.filters.flatMap((filter, index) => {
     const property = db.properties.find((item) => item.id === filter.propertyId);
 
-    return property && chosenIds(property, filter) === undefined ? [{ index, filter, property }] : [];
+    // A rule waiting for a value it never got passes every row: nothing to show or remove.
+    const inert = !NO_VALUE_OPS.includes(filter.op) && !filter.value;
+
+    return property && !inert && chosenIds(property, filter) === undefined ? [{ index, filter, property }] : [];
   });
 }
 

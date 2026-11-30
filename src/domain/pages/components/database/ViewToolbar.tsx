@@ -3,12 +3,20 @@ import { type ReactNode, useRef, useState } from 'react';
 import Icon from '@/shared/components/icon/Icon';
 import useDismiss from '@/shared/hooks/useDismiss';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
-import { type DatabaseDef, type FilterOp, type PropertyType, type ViewDef, opsFor } from '@/utils/database';
+import {
+  type DatabaseDef,
+  type PropertyType,
+  type RowLike,
+  type ViewDef,
+  otherFilters,
+  tagFacets,
+} from '@/utils/database';
+
+import TagFilter from './TagFilter';
 
 const BUTTON = 'text-muted hover:bg-subtle flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2';
 const FIELD = 'border-base-300 bg-base-100 h-7 min-w-0 rounded-md border px-1.5 text-[12px] select-text';
 const TYPES: PropertyType[] = ['text', 'date', 'select', 'multiSelect', 'checkbox', 'url'];
-const NO_VALUE: string[] = ['isEmpty', 'isNotEmpty', 'checked', 'unchecked'];
 
 /** A toolbar button with a popover that closes on an outside press or Escape. */
 function Popover({ label, count, children }: { label: string; count?: number; children: ReactNode }) {
@@ -57,78 +65,23 @@ function Popover({ label, count, children }: { label: string; count?: number; ch
   );
 }
 
-/**
- * The value of a filter. It keeps its own draft and saves when the user leaves it or presses
- * Enter: saving the whole definition on every keystroke would fight the typing (and break
- * Hangul composition) while the save round-trips.
- */
-function ValueField({
-  type,
-  label,
-  value,
-  onSave,
-}: {
-  type: string;
-  label: string;
-  value: string;
-  onSave: (v: string) => void;
-}) {
-  // state
-  const [draft, setDraft] = useState<string>();
-
-  return (
-    <input
-      type={type}
-      aria-label={label}
-      placeholder={label}
-      maxLength={200}
-      className={`${FIELD} flex-1`}
-      value={draft ?? value}
-      onChange={(e) => {
-        // A date is picked, not typed: save it at once.
-        if (type === 'date') {
-          onSave(e.target.value);
-        } else {
-          setDraft(e.target.value);
-        }
-      }}
-      onBlur={() => {
-        if (draft !== undefined && draft !== value) {
-          onSave(draft);
-        }
-
-        setDraft(undefined);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-          e.currentTarget.blur();
-        }
-      }}
-    />
-  );
-}
-
 interface ViewToolbarProps {
   db: DatabaseDef;
-  /** The workspace's tags, to filter the tags property by. */
-  tags: { id: string; name: string }[];
   view: ViewDef;
+  /** Every row of the database, unfiltered: the filter list counts them per tag. */
+  rows: RowLike[];
   onViewChange: (change: Partial<Omit<ViewDef, 'id'>>) => void;
   onAddProperty: (type: PropertyType) => void;
   onNewRow: () => void;
 }
 
-/** Filter, sort, grouping and visible properties of the current view, and "New row". */
-export default function ViewToolbar({ db, tags, view, onViewChange, onAddProperty, onNewRow }: ViewToolbarProps) {
+/** Tag filter, sort, grouping and visible properties of the current view, and "New row". */
+export default function ViewToolbar({ db, view, rows, onViewChange, onAddProperty, onNewRow }: ViewToolbarProps) {
   // hooks
   const { t } = useI18n();
 
   // handle
-  const property = (id: string) => db.properties.find((item) => item.id === id);
   const selects = db.properties.filter((item) => item.type === 'select');
-
-  const setFilter = (index: number, change: Partial<ViewDef['filters'][number]>) =>
-    onViewChange({ filters: view.filters.map((filter, i) => (i === index ? { ...filter, ...change } : filter)) });
 
   const setSort = (index: number, change: Partial<ViewDef['sorts'][number]>) =>
     onViewChange({ sorts: view.sorts.map((sort, i) => (i === index ? { ...sort, ...change } : sort)) });
@@ -137,95 +90,11 @@ export default function ViewToolbar({ db, tags, view, onViewChange, onAddPropert
     // `relative` here, not on each button: a popover hangs from the toolbar's right edge and
     // so never starts left of the pane in a narrow window.
     <div className="relative flex flex-wrap items-center justify-end gap-1">
-      <Popover label={t.database.filter} count={view.filters.length}>
-        {view.filters.map((filter, i) => {
-          const target = property(filter.propertyId);
-          const ops = opsFor(target?.type ?? 'text');
-
-          return (
-            // Keyed by position only: changing the property must not remount the row and drop focus.
-            <div key={i} className="flex items-center gap-1">
-              <select
-                aria-label={t.database.property}
-                className={`${FIELD} w-24`}
-                value={filter.propertyId}
-                onChange={(e) =>
-                  setFilter(i, {
-                    propertyId: e.target.value,
-                    op: opsFor(property(e.target.value)?.type ?? 'text')[0],
-                    value: undefined,
-                  })
-                }
-              >
-                {db.properties.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={t.database.condition}
-                className={`${FIELD} w-28`}
-                value={filter.op}
-                onChange={(e) => setFilter(i, { op: e.target.value })}
-              >
-                {ops.map((op: FilterOp) => (
-                  <option key={op} value={op}>
-                    {t.database.ops[op]}
-                  </option>
-                ))}
-              </select>
-              {NO_VALUE.includes(filter.op) ? (
-                <span className="flex-1" />
-              ) : target?.type === 'select' || target?.type === 'multiSelect' || target?.type === 'tags' ? (
-                <select
-                  aria-label={t.database.value}
-                  className={`${FIELD} flex-1`}
-                  value={filter.value ?? ''}
-                  onChange={(e) => setFilter(i, { value: e.target.value || undefined })}
-                >
-                  <option value="">{t.database.any}</option>
-                  {(target.type === 'tags' ? tags : (target.options ?? [])).map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <ValueField
-                  type={target?.type === 'date' ? 'date' : 'text'}
-                  label={t.database.value}
-                  value={filter.value ?? ''}
-                  onSave={(value) => setFilter(i, { value: value || undefined })}
-                />
-              )}
-              <button
-                type="button"
-                aria-label={t.database.removeFilter}
-                title={t.database.removeFilter}
-                className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md"
-                onClick={() => onViewChange({ filters: view.filters.filter((_, index) => index !== i) })}
-              >
-                <Icon name="close" size={12} />
-              </button>
-            </div>
-          );
-        })}
-        <button
-          type="button"
-          className={BUTTON}
-          onClick={() =>
-            onViewChange({
-              filters: [
-                ...view.filters,
-                { propertyId: db.properties[0]?.id ?? 'title', op: opsFor(db.properties[0]?.type ?? 'text')[0] },
-              ],
-            })
-          }
-        >
-          <Icon name="plus" size={12} />
-          {t.database.addFilter}
-        </button>
+      <Popover
+        label={t.database.filter}
+        count={tagFacets(db, view, []).filter((facet) => facet.selected).length + otherFilters(db, view).length}
+      >
+        <TagFilter db={db} view={view} rows={rows} onChange={(filters) => onViewChange({ filters })} />
       </Popover>
       <Popover label={t.database.sort} count={view.sorts.length}>
         {view.sorts.map((sort, i) => (

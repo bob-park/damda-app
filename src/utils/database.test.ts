@@ -524,3 +524,19 @@ test('clearTags removes tag filters only; otherFilters lists the rest with their
     ],
   );
 });
+
+test('otherFilters leaves out a rule that was never given a value: it filters nothing', () => {
+  const v = view({
+    filters: [
+      { propertyId: 'kinds', op: 'contains' },
+      { propertyId: 'title', op: 'contains', value: '' },
+      { propertyId: 'note', op: 'isEmpty' },
+      { propertyId: 'ok', op: 'checked' },
+    ],
+  });
+
+  assert.deepEqual(
+    otherFilters(db, v).map((f) => f.index),
+    [2, 3],
+  );
+});
