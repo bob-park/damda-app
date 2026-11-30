@@ -83,6 +83,19 @@ fn collect(blocks: &Value, out: &mut String) {
     }
 }
 
+/// Every string inside a JSON value, one per line.
+fn strings(value: &Value, out: &mut String) {
+    match value {
+        Value::String(text) if !text.is_empty() => {
+            out.push_str(text);
+            out.push('\n');
+        }
+        Value::Array(items) => items.iter().for_each(|item| strings(item, out)),
+        Value::Object(map) => map.values().for_each(|item| strings(item, out)),
+        _ => {}
+    }
+}
+
 /// Plain text of a BlockNote document: every text run, table cell and code block, one block
 /// per line. Tolerates any JSON.
 pub fn block_text(content: &Value) -> String {
@@ -96,7 +109,11 @@ pub fn index_page(conn: &Connection, ws_id: &str, page: &Page) -> AppResult<()> 
     if page.trashed_at.is_some() {
         return repository::put(conn, ws_id, &page.id, None);
     }
-    let body = block_text(&page.content);
+    let mut body = block_text(&page.content);
+    // A row is also found by what its cells say.
+    for value in page.properties.values() {
+        strings(value, &mut body);
+    }
     repository::put(conn, ws_id, &page.id, Some((&page.title, &body)))
 }
 

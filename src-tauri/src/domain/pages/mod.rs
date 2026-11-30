@@ -139,6 +139,8 @@ pub fn create(
         trashed_at: None,
         cover: None,
         tags: Vec::new(),
+        database: None,
+        properties: serde_json::Map::new(),
         content: serde_json::Value::Array(Vec::new()),
         extra: serde_json::Map::new(),
     };
@@ -146,6 +148,114 @@ pub fn create(
     repository::upsert(conn, &page.meta(ws_id))?;
     search::index_page(conn, ws_id, &page)?;
     Ok(page)
+}
+
+const MAX_DB_PROPERTIES: usize = 200;
+const MAX_DB_VIEWS: usize = 50;
+const MAX_DB_BYTES: usize = 256 * 1024;
+const MAX_ROW_KEYS: usize = 200;
+const MAX_VALUE_BYTES: usize = 16 * 1024;
+
+/// Checks the outline of a database definition and nothing more: an object whose
+/// `properties` and `views` are arrays of objects with a string `id`, within the size limits.
+/// What a property type or a filter means is the frontend's business.
+fn check_database(database: &serde_json::Value) -> AppResult<()> {
+    let bad = |why: &str| AppError::InvalidInput(format!("not a database definition: {why}"));
+    let list = |key: &str, max: usize| -> AppResult<()> {
+        let items = database
+            .get(key)
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| bad(&format!("`{key}` must be an array")))?;
+        if items.len() > max {
+            return Err(bad(&format!("too many {key}")));
+        }
+        if items
+            .iter()
+            .any(|item| !item.get("id").is_some_and(serde_json::Value::is_string))
+        {
+            return Err(bad(&format!("every entry of `{key}` needs a string id")));
+        }
+        Ok(())
+    };
+    if !database.is_object() {
+        return Err(bad("must be an object"));
+    }
+    list("properties", MAX_DB_PROPERTIES)?;
+    list("views", MAX_DB_VIEWS)?;
+    if database.to_string().len() > MAX_DB_BYTES {
+        return Err(bad("too large"));
+    }
+    Ok(())
+}
+
+/// A new database page: a page of kind `database` carrying `database`. Its rows are its
+/// child pages, created like any other page.
+pub fn create_database(
+    conn: &Connection,
+    notes: &Path,
+    ws_id: &str,
+    parent_id: Option<&str>,
+    database: serde_json::Value,
+) -> AppResult<Page> {
+    check_database(&database)?;
+    let id = create(conn, notes, ws_id, parent_id)?.id;
+    mutate(conn, notes, &id, |p| {
+        p.kind = PageKind::Database;
+        p.database = Some(database);
+    })?;
+    get(conn, notes, &id)
+}
+
+/// Replaces the definition of a database page.
+pub fn set_database(
+    conn: &Connection,
+    notes: &Path,
+    id: &str,
+    database: serde_json::Value,
+) -> AppResult<Page> {
+    check_database(&database)?;
+    if meta_of(conn, id)?.kind != PageKind::Database {
+        return Err(AppError::InvalidInput("the page is not a database".into()));
+    }
+    mutate(conn, notes, id, |p| p.database = Some(database))?;
+    get(conn, notes, id)
+}
+
+/// Merges `patch` into a row's values: its keys replace the stored ones, a JSON null removes
+/// the key, every other key is left alone. Two cells edited in a row never undo each other.
+pub fn patch_properties(
+    conn: &Connection,
+    notes: &Path,
+    id: &str,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> AppResult<PageMeta> {
+    if patch
+        .values()
+        .any(|v| v.to_string().len() > MAX_VALUE_BYTES)
+    {
+        return Err(AppError::InvalidInput(
+            "a property value is too large".into(),
+        ));
+    }
+    let current = meta_of(conn, id)?.properties;
+    let added = patch
+        .iter()
+        .filter(|(k, v)| !v.is_null() && !current.contains_key(*k))
+        .count();
+    if current.len() + added > MAX_ROW_KEYS {
+        return Err(AppError::InvalidInput(
+            "the row has too many properties".into(),
+        ));
+    }
+    mutate(conn, notes, id, |p| {
+        for (key, value) in patch {
+            if value.is_null() {
+                p.properties.remove(&key);
+            } else {
+                p.properties.insert(key, value);
+            }
+        }
+    })
 }
 
 /// An empty title is allowed; the UI shows "Untitled".
@@ -1059,5 +1169,248 @@ mod tests {
         fs::write(file(dir.path(), &c), saved).unwrap();
         assert_eq!(trash(&conn, dir.path(), &a).unwrap().len(), 4);
         assert_eq!(restore(&conn, dir.path(), &a).unwrap().len(), 4);
+    }
+
+    fn def() -> serde_json::Value {
+        json!({
+            "properties": [
+                { "id": "title", "name": "Name", "type": "title" },
+                { "id": "p1", "name": "Status", "type": "select", "options": [{ "id": "o1", "name": "Todo", "color": "gray" }] },
+                { "id": "p2", "name": "Sum", "type": "formula", "expr": "1+1" }
+            ],
+            "views": [{ "id": "v1", "name": "Table", "type": "table", "visible": ["title", "p1"], "filters": [], "sorts": [], "future": true }],
+            "schemaNote": "kept"
+        })
+    }
+
+    fn patch(pairs: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+        pairs.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn create_database_makes_a_database_page_with_its_definition() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def()).unwrap();
+        assert_eq!(db.kind, PageKind::Database);
+        assert_eq!(db.database, Some(def()));
+        assert_eq!(get(&conn, dir.path(), &db.id).unwrap(), db);
+        assert_eq!(list(&conn, &w).unwrap()[0].kind, PageKind::Database);
+        // Rows are ordinary child pages.
+        let row = create(&conn, dir.path(), &w, Some(&db.id)).unwrap();
+        assert_eq!(row.kind, PageKind::Page);
+    }
+
+    #[test]
+    fn set_database_replaces_the_definition_and_rejects_plain_pages_and_bad_shapes() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def())
+            .unwrap()
+            .id;
+        let plain = create(&conn, dir.path(), &w, None).unwrap().id;
+
+        let mut next = def();
+        next["views"][0]["name"] = json!("Renamed");
+        assert_eq!(
+            set_database(&conn, dir.path(), &db, next.clone())
+                .unwrap()
+                .database,
+            Some(next.clone())
+        );
+        assert!(matches!(
+            set_database(&conn, dir.path(), &plain, def()),
+            Err(AppError::InvalidInput(_))
+        ));
+        for bad in [
+            json!([]),
+            json!("x"),
+            json!({}),
+            json!({ "properties": [], "views": "x" }),
+            json!({ "properties": [{ "name": "no id" }], "views": [] }),
+            json!({ "properties": [1], "views": [] }),
+            json!({ "properties": [], "views": [{ "id": 5 }] }),
+        ] {
+            assert!(
+                matches!(
+                    set_database(&conn, dir.path(), &db, bad.clone()),
+                    Err(AppError::InvalidInput(_))
+                ),
+                "{bad}"
+            );
+            assert!(matches!(
+                create_database(&conn, dir.path(), &w, None, bad),
+                Err(AppError::InvalidInput(_))
+            ));
+        }
+        assert_eq!(get(&conn, dir.path(), &db).unwrap().database, Some(next));
+    }
+
+    #[test]
+    fn unknown_fields_inside_the_definition_survive() {
+        let (conn, dir) = setup();
+        let db = create_database(&conn, dir.path(), &ws(dir.path()), None, def())
+            .unwrap()
+            .id;
+        rename(&conn, dir.path(), &db, "Tasks").unwrap();
+        let raw = fs::read_to_string(file(dir.path(), &db)).unwrap();
+        for kept in ["formula", "1+1", "\"future\": true", "schemaNote"] {
+            assert!(raw.contains(kept), "{kept} missing");
+        }
+    }
+
+    #[test]
+    fn patch_properties_merges_and_null_removes() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def())
+            .unwrap()
+            .id;
+        let row = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+
+        patch_properties(&conn, dir.path(), &row, patch(json!({ "p1": "o1" }))).unwrap();
+        // A second edit of another cell must not undo the first.
+        let meta = patch_properties(
+            &conn,
+            dir.path(),
+            &row,
+            patch(json!({ "done": true, "when": { "start": "2026-12-01" } })),
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::Value::Object(meta.properties.clone()),
+            json!({ "p1": "o1", "done": true, "when": { "start": "2026-12-01" } })
+        );
+
+        let meta = patch_properties(
+            &conn,
+            dir.path(),
+            &row,
+            patch(json!({ "p1": null, "done": false })),
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::Value::Object(meta.properties),
+            json!({ "done": false, "when": { "start": "2026-12-01" } })
+        );
+        assert!(
+            !fs::read_to_string(file(dir.path(), &row))
+                .unwrap()
+                .contains("\"p1\"")
+        );
+    }
+
+    #[test]
+    fn properties_reach_the_index_and_survive_reindex() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def())
+            .unwrap()
+            .id;
+        let row = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        patch_properties(
+            &conn,
+            dir.path(),
+            &row,
+            patch(json!({ "p1": "o1", "tags2": ["a", "b"] })),
+        )
+        .unwrap();
+
+        let find = |c: &Connection| {
+            list(c, &w)
+                .unwrap()
+                .into_iter()
+                .find(|p| p.id == row)
+                .unwrap()
+                .properties
+        };
+        let expected = patch(json!({ "p1": "o1", "tags2": ["a", "b"] }));
+        assert_eq!(find(&conn), expected);
+        let fresh = db::open_in_memory().unwrap();
+        workspaces::reindex_all(&fresh, dir.path()).unwrap();
+        assert_eq!(find(&fresh), expected);
+        // A page without values has an empty map, not an error.
+        assert!(
+            list(&conn, &w)
+                .unwrap()
+                .into_iter()
+                .find(|p| p.id == db)
+                .unwrap()
+                .properties
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn oversized_definitions_and_values_are_rejected() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def())
+            .unwrap()
+            .id;
+        let row = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+
+        let many: Vec<serde_json::Value> =
+            (0..201).map(|i| json!({ "id": format!("p{i}") })).collect();
+        assert!(matches!(
+            set_database(
+                &conn,
+                dir.path(),
+                &db,
+                json!({ "properties": many, "views": [] })
+            ),
+            Err(AppError::InvalidInput(_))
+        ));
+        let huge =
+            json!({ "properties": [{ "id": "a", "name": "x".repeat(300_000) }], "views": [] });
+        assert!(matches!(
+            set_database(&conn, dir.path(), &db, huge),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            patch_properties(
+                &conn,
+                dir.path(),
+                &row,
+                patch(json!({ "p1": "x".repeat(20_000) }))
+            ),
+            Err(AppError::InvalidInput(_))
+        ));
+        let mut wide = serde_json::Map::new();
+        for i in 0..201 {
+            wide.insert(format!("k{i}"), json!(1));
+        }
+        assert!(matches!(
+            patch_properties(&conn, dir.path(), &row, wide),
+            Err(AppError::InvalidInput(_))
+        ));
+        assert!(get(&conn, dir.path(), &row).unwrap().properties.is_empty());
+    }
+
+    #[test]
+    fn a_row_is_found_by_a_property_value() {
+        let (conn, dir) = setup();
+        let w = ws(dir.path());
+        let db = create_database(&conn, dir.path(), &w, None, def())
+            .unwrap()
+            .id;
+        let row = create(&conn, dir.path(), &w, Some(&db)).unwrap().id;
+        patch_properties(
+            &conn,
+            dir.path(),
+            &row,
+            patch(json!({ "note": "quarterly budget", "links": ["https://example.org/spec"] })),
+        )
+        .unwrap();
+
+        let ids = |q: &str| -> Vec<String> {
+            crate::domain::search::search(&conn, &w, q, &[])
+                .unwrap()
+                .into_iter()
+                .map(|h| h.page.id)
+                .collect()
+        };
+        assert_eq!(ids("budget"), vec![row.clone()]);
+        assert_eq!(ids("example.org"), vec![row]);
     }
 }

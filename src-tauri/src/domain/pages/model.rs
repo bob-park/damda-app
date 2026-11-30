@@ -64,6 +64,13 @@ pub struct Page {
     /// know (deleted elsewhere, or not synced yet) is kept.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// Only on a database page: its property definitions and views, as the frontend wrote
+    /// them. Rust checks the outline and never reads the meaning.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<serde_json::Value>,
+    /// Only on a row (a child of a database): property id → value.
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub properties: serde_json::Map<String, serde_json::Value>,
     /// BlockNote block array; `[]` when empty.
     pub content: serde_json::Value,
     /// Fields this version does not know. Kept so a rewrite never drops another version's data.
@@ -92,6 +99,8 @@ pub struct PageMeta {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover: Option<String>,
     pub tags: Vec<String>,
+    /// A row's property values; empty for other pages.
+    pub properties: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Page {
@@ -109,6 +118,7 @@ impl Page {
             trashed_at: self.trashed_at,
             cover: self.cover.clone(),
             tags: self.tags.clone(),
+            properties: self.properties.clone(),
         }
     }
 }

@@ -109,6 +109,40 @@ pub fn set_page_cover(
     )
 }
 
+#[tauri::command]
+pub fn create_database(
+    state: State<AppState>,
+    workspace_id: String,
+    parent_id: Option<String>,
+    database: serde_json::Value,
+) -> AppResult<Page> {
+    super::create_database(
+        &state.db.lock().unwrap(),
+        &state.notes_dir,
+        &workspace_id,
+        parent_id.as_deref(),
+        database,
+    )
+}
+
+#[tauri::command]
+pub fn set_database(
+    state: State<AppState>,
+    id: String,
+    database: serde_json::Value,
+) -> AppResult<Page> {
+    super::set_database(&state.db.lock().unwrap(), &state.notes_dir, &id, database)
+}
+
+#[tauri::command]
+pub fn patch_page_properties(
+    state: State<AppState>,
+    id: String,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> AppResult<PageMeta> {
+    super::patch_properties(&state.db.lock().unwrap(), &state.notes_dir, &id, patch)
+}
+
 /// The file is the raw request body (no JSON round trip for megabytes of image); the page id
 /// and the original file name travel in headers.
 #[tauri::command]

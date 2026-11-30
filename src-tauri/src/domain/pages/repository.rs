@@ -5,7 +5,7 @@ use crate::shared::error::AppResult;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::collections::HashSet;
 
-const COLUMNS: &str = "id, workspace_id, parent_id, title, icon, cover, kind, position, created_at, updated_at, trashed_at";
+const COLUMNS: &str = "id, workspace_id, parent_id, title, icon, cover, kind, position, created_at, updated_at, trashed_at, properties";
 
 fn from_row(r: &Row) -> rusqlite::Result<PageMeta> {
     let kind: String = r.get(6)?;
@@ -22,6 +22,11 @@ fn from_row(r: &Row) -> rusqlite::Result<PageMeta> {
         updated_at: r.get(9)?,
         trashed_at: r.get(10)?,
         tags: Vec::new(),
+        // Written by this app as an object; anything else reads as no values.
+        properties: r
+            .get::<_, Option<String>>(11)?
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default(),
     })
 }
 
@@ -45,16 +50,19 @@ fn query(conn: &Connection, sql: &str, params: impl rusqlite::Params) -> AppResu
 }
 
 pub fn upsert(conn: &Connection, p: &PageMeta) -> AppResult<()> {
+    let properties = (!p.properties.is_empty())
+        .then(|| serde_json::Value::Object(p.properties.clone()).to_string());
     conn.execute(
-        "INSERT INTO pages (id, workspace_id, parent_id, title, icon, cover, kind, position, created_at, updated_at, trashed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+        "INSERT INTO pages (id, workspace_id, parent_id, title, icon, cover, kind, position, created_at, updated_at, trashed_at, properties)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
          ON CONFLICT(id) DO UPDATE SET
            workspace_id = excluded.workspace_id, parent_id = excluded.parent_id, title = excluded.title,
            icon = excluded.icon, cover = excluded.cover, kind = excluded.kind, position = excluded.position,
-           created_at = excluded.created_at, updated_at = excluded.updated_at, trashed_at = excluded.trashed_at",
+           created_at = excluded.created_at, updated_at = excluded.updated_at, trashed_at = excluded.trashed_at,
+           properties = excluded.properties",
         params![
             p.id, p.workspace_id, p.parent_id, p.title, p.icon, p.cover, p.kind.as_str(), p.position,
-            p.created_at, p.updated_at, p.trashed_at
+            p.created_at, p.updated_at, p.trashed_at, properties
         ],
     )?;
     conn.execute("DELETE FROM page_tags WHERE page_id = ?1", [&p.id])?;

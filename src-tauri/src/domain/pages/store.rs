@@ -104,6 +104,8 @@ mod tests {
             trashed_at: None,
             cover: None,
             tags: Vec::new(),
+            database: None,
+            properties: serde_json::Map::new(),
             content: json!([{ "type": "paragraph" }]),
             extra: serde_json::Map::new(),
         }

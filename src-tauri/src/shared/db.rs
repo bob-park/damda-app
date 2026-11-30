@@ -11,6 +11,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0003_workspaces.sql"),
     include_str!("migrations/0004_tags.sql"),
     include_str!("migrations/0005_search.sql"),
+    include_str!("migrations/0006_databases.sql"),
 ];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -147,5 +148,22 @@ mod tests {
             repository::get(&conn, "greeting").unwrap().as_deref(),
             Some("Hi")
         );
+    }
+
+    #[test]
+    fn migration_6_adds_the_properties_column() {
+        let conn = open_in_memory().unwrap();
+        conn.execute(
+            "INSERT INTO pages (id, workspace_id, title, kind, position, created_at, updated_at, properties)
+             VALUES ('p', 'w', 't', 'page', 1.0, 1, 1, '{\"a\":1}')",
+            [],
+        )
+        .unwrap();
+        let stored: String = conn
+            .query_row("SELECT properties FROM pages WHERE id = 'p'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(stored, "{\"a\":1}");
     }
 }
