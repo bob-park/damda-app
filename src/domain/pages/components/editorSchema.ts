@@ -4,6 +4,7 @@ import { withMultiColumn } from '@blocknote/xl-multi-column';
 
 import { createBookmark } from './blocks/Bookmark';
 import { createCallout } from './blocks/Callout';
+import { createDatabaseBlock } from './blocks/DatabaseBlock';
 import { createSubPage } from './blocks/SubPage';
 import { createTableOfContents } from './blocks/TableOfContents';
 
@@ -22,6 +23,7 @@ export const schema = withMultiColumn(
       toc: createTableOfContents(),
       subPage: createSubPage(),
       bookmark: createBookmark(),
+      database: createDatabaseBlock(),
     },
   }),
 );

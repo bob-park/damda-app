@@ -31,6 +31,7 @@ import {
 import OutlinePanel from './OutlinePanel';
 import PageTitle from './PageTitle';
 import { damdaSlashItems } from './blocks/slashItems';
+import RowProperties from './database/RowProperties';
 import { codeBlock, schema } from './editorSchema';
 
 const SAVE_DELAY_MS = 1000;
@@ -201,6 +202,9 @@ function LoadedEditor({ page }: { page: Page }) {
   }, [offer]);
 
   // handle
+  const rowMeta = pages.find((item) => item.id === page.id);
+  const rowOf = pages.find((item) => item.id === rowMeta?.parentId && item.kind === 'database')?.id;
+
   const handleChange = () => {
     schedule(editor.document);
     setOutline(buildOutline(editor.document));
@@ -315,6 +319,8 @@ function LoadedEditor({ page }: { page: Page }) {
           onDoubleClick={handleDoubleClick}
         >
           <PageTitle page={page} onEnter={() => editor.focus()} onPickTag={openSearch} />
+          {/* A row of a database shows its properties between the title and the text. */}
+          {rowOf && rowMeta && <RowProperties row={rowMeta} databaseId={rowOf} />}
           <BlockNoteView
             editor={editor}
             theme={theme}

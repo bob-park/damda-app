@@ -1,8 +1,9 @@
-import { createPage } from '@/domain/pages/apis/pages';
+import { createDatabase, createPage } from '@/domain/pages/apis/pages';
 import type { DamdaEditor } from '@/domain/pages/components/editorSchema';
 import type { AppError } from '@/shared/api/common.dto';
 import Icon from '@/shared/components/icon/Icon';
 import type { Dict } from '@/shared/i18n';
+import { defaultDatabase } from '@/utils/database';
 
 import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import type { DefaultReactSuggestionItem } from '@blocknote/react';
@@ -52,6 +53,27 @@ export function damdaSlashItems({
         void createPage({ workspaceId: page.workspaceId, parentId: page.id })
           .then((child) => {
             insertOrUpdateBlockForSlashMenu(editor, { type: 'subPage', props: { pageId: child.id } });
+            onPageCreated();
+          })
+          .catch(onError);
+      },
+    },
+    {
+      title: t.database.new,
+      aliases: ['database', 'table', 'board', 'db', '데이터베이스', '표', '보드'],
+      group,
+      icon: <Icon name="database" size={18} />,
+      onItemClick: () => {
+        void createDatabase({
+          workspaceId: page.workspaceId,
+          parentId: page.id,
+          database: defaultDatabase(
+            { title: t.database.titleProperty, tags: t.database.tagsProperty, view: t.database.views.table },
+            () => crypto.randomUUID(),
+          ),
+        })
+          .then((database) => {
+            insertOrUpdateBlockForSlashMenu(editor, { type: 'database', props: { pageId: database.id } });
             onPageCreated();
           })
           .catch(onError);
