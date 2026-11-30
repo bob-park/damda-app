@@ -5,7 +5,10 @@ use rusqlite::Connection;
 use std::path::Path;
 
 /// One entry per schema version, applied in order. Never edit a shipped entry; append a new file.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_init.sql"),
+    include_str!("migrations/0002_pages.sql"),
+];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
     if let Some(parent) = path.parent() {
@@ -86,5 +89,27 @@ mod tests {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
         assert_eq!(version, MIGRATIONS.len() as i64);
+    }
+
+    #[test]
+    fn migration_2_adds_pages_to_an_existing_v1_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+            repository::set(&conn, "greeting", "Hi").unwrap();
+        }
+
+        let conn = open(&path).unwrap();
+        let pages: i64 = conn
+            .query_row("SELECT count(*) FROM pages", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(pages, 0);
+        assert_eq!(
+            repository::get(&conn, "greeting").unwrap().as_deref(),
+            Some("Hi")
+        );
     }
 }
