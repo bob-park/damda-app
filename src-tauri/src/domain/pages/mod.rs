@@ -64,6 +64,87 @@ fn mutate(
     Ok(meta)
 }
 
+/// A page brought in from elsewhere (the Notion import), written whole.
+pub struct Imported {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub title: String,
+    pub icon: Option<String>,
+    pub kind: PageKind,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub cover: Option<String>,
+    pub database: Option<serde_json::Value>,
+    pub properties: serde_json::Map<String, serde_json::Value>,
+    pub content: serde_json::Value,
+    pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+/// Writes an imported page under its own id with one file write, then indexes it. A new page
+/// goes last among its siblings; an existing one keeps its place, tags and trash state.
+pub fn import(conn: &Connection, notes: &Path, ws_id: &str, page: Imported) -> AppResult<PageMeta> {
+    workspaces::require(conn, ws_id)?;
+    require_parent(conn, ws_id, page.parent_id.as_deref())?;
+    let root = workspaces::store::dir_of(notes, ws_id)?;
+    let existing = match meta_of(conn, &page.id) {
+        Ok(meta) if meta.workspace_id != ws_id => {
+            return Err(AppError::InvalidInput(
+                "the page is in another workspace".into(),
+            ));
+        }
+        Ok(meta) => Some(meta),
+        Err(AppError::NotFound(_)) => None,
+        Err(e) => return Err(e),
+    };
+    let position = match &existing {
+        Some(meta) if meta.parent_id == page.parent_id => meta.position,
+        _ => {
+            let last = repository::siblings(conn, ws_id, page.parent_id.as_deref())?
+                .last()
+                .map(|s| s.position);
+            last.unwrap_or(0.0) + 1.0
+        }
+    };
+    let page = Page {
+        id: page.id,
+        parent_id: page.parent_id,
+        title: page.title,
+        icon: page.icon,
+        kind: page.kind,
+        position,
+        created_at: page.created_at,
+        updated_at: page.updated_at,
+        trashed_at: existing.as_ref().and_then(|m| m.trashed_at),
+        cover: page.cover,
+        tags: existing.map(|m| m.tags).unwrap_or_default(),
+        database: page.database,
+        properties: page.properties,
+        content: page.content,
+        extra: page.extra,
+    };
+    store::write(&root, &page)?;
+    let meta = page.meta(ws_id);
+    repository::upsert(conn, &meta)?;
+    search::index_page(conn, ws_id, &page)?;
+    Ok(meta)
+}
+
+/// Stores a file for a page that `import` is about to write (it need not be indexed yet).
+pub fn import_attachment(
+    notes: &Path,
+    ws_id: &str,
+    page_id: &str,
+    name: &str,
+    bytes: &[u8],
+) -> AppResult<String> {
+    attachments::save(
+        &workspaces::store::dir_of(notes, ws_id)?,
+        page_id,
+        name,
+        bytes,
+    )
+}
+
 /// Makes the index of one workspace equal to its page files. Returns the number of pages.
 pub fn reindex(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<usize> {
     let root = workspaces::store::dir_of(notes, ws_id)?;
@@ -822,6 +903,75 @@ mod tests {
         reindex(&conn, dir.path(), &ws(dir.path())).unwrap();
 
         assert_eq!(children(&conn, None), vec![page.id]);
+    }
+
+    fn imported(id: &str, parent: Option<&str>, title: &str) -> Imported {
+        Imported {
+            id: id.into(),
+            parent_id: parent.map(str::to_owned),
+            title: title.into(),
+            icon: None,
+            kind: PageKind::Page,
+            created_at: 1,
+            updated_at: 2,
+            cover: None,
+            database: None,
+            properties: serde_json::Map::new(),
+            content: serde_json::json!([]),
+            extra: serde_json::Map::new(),
+        }
+    }
+
+    #[test]
+    fn import_creates_last_among_siblings() {
+        let (conn, dir) = setup();
+        let first = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+        let id = "0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+
+        let meta = import(
+            &conn,
+            dir.path(),
+            &ws(dir.path()),
+            imported(id, None, "From Notion"),
+        )
+        .unwrap();
+
+        assert_eq!(children(&conn, None), vec![first.id, id.to_owned()]);
+        assert_eq!((meta.created_at, meta.updated_at), (1, 2));
+        assert_eq!(get(&conn, dir.path(), id).unwrap().title, "From Notion");
+    }
+
+    #[test]
+    fn import_replaces_an_existing_page_and_keeps_its_position() {
+        let (conn, dir) = setup();
+        let id = "0b6f1a52-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
+        import(
+            &conn,
+            dir.path(),
+            &ws(dir.path()),
+            imported(id, None, "Old"),
+        )
+        .unwrap();
+        let after = create(&conn, dir.path(), &ws(dir.path()), None).unwrap();
+
+        import(
+            &conn,
+            dir.path(),
+            &ws(dir.path()),
+            imported(id, None, "New"),
+        )
+        .unwrap();
+
+        assert_eq!(children(&conn, None), vec![id.to_owned(), after.id]);
+        assert_eq!(get(&conn, dir.path(), id).unwrap().title, "New");
+        // A parent that is not a page of this workspace is refused, and nothing is written.
+        let orphan = imported(
+            "11111111-2222-4333-8444-555555555555",
+            Some("22222222-2222-4333-8444-555555555555"),
+            "x",
+        );
+        assert!(import(&conn, dir.path(), &ws(dir.path()), orphan).is_err());
+        assert!(!file(dir.path(), "11111111-2222-4333-8444-555555555555").exists());
     }
 
     #[test]
