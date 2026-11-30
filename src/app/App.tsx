@@ -16,6 +16,7 @@ import { pickWorkspace } from '@/utils/workspaceLayout';
 
 import { listen } from '@tauri-apps/api/event';
 
+import Mascot from './_components/Mascot';
 import Rail from './_components/Rail';
 import Sidebar from './_components/Sidebar';
 
@@ -117,7 +118,10 @@ export default function App() {
               <PageEditor key={activeTabId} pageId={activeTabId} />
             )
           ) : (
-            <p className="text-muted m-auto max-w-xs text-center">{t.pages.nothingOpen}</p>
+            <div className="m-auto flex flex-col items-center gap-3.5 px-4">
+              <Mascot className="h-28 w-32" />
+              <p className="text-muted max-w-xs text-center text-balance break-keep">{t.pages.nothingOpen}</p>
+            </div>
           )}
         </div>
       </main>
