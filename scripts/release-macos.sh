@@ -60,7 +60,7 @@ if $build_only; then
   exit 0
 fi
 
-# --target main: the tag is cut from main, not the repo's default branch (often develop).
+# --target main: the tag is always cut from main.
 gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
   || gh release create "$TAG" -R "$REPO" --target main --draft --title "Damda $TAG" --notes "Damda $TAG"
 
