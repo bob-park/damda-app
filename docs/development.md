@@ -105,10 +105,16 @@ bump-version-up.sh            # 버전 올림 (GitHub Actions가 develop 머지 
 
 ## 데이터 초기화
 
-앱을 종료한 뒤 아래 폴더를 지운다. 설정이 모두 사라진다.
+앱을 종료한 뒤 아래 폴더를 지운다. **설정과 노트가 모두 사라진다.**
 
 - macOS: `~/Library/Application Support/com.bobpark.damda/`
-- Windows: `%APPDATA%\com.bobpark.damda\`
+
+이 폴더 안의 구성:
+
+- `app.db`: 설정과 페이지 색인(SQLite). 색인은 앱을 켤 때 노트 파일에서 다시 만든다.
+- `notes/`: 노트 원본. `format.json`(형식 버전)과 `pages/<id>.json`(페이지 하나당 파일 하나). 노트만 남기고 초기화하려면 `app.db`만 지운다.
+
+열린 탭과 사이드바 상태는 웹뷰의 `localStorage`(`damda.workspace`)에 있다.
 
 DB 스키마는 `PRAGMA user_version`으로 관리한다. 스키마를 바꾸는 방법:
 

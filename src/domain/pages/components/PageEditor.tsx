@@ -103,7 +103,6 @@ function LoadedEditor({ page }: { page: Page }) {
 
   // store
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
-  const showError = useStore((s) => s.showError);
 
   // hooks
   const { locale } = useI18n();
@@ -136,7 +135,7 @@ function LoadedEditor({ page }: { page: Page }) {
   });
 
   // queries
-  const { savePageContent } = usePageContentSave({ onError: showError });
+  const { savePageContent } = usePageContentSave();
 
   const { schedule } = useAutosave<unknown[]>((content) => savePageContent({ id: page.id, content }), SAVE_DELAY_MS);
 

@@ -23,7 +23,6 @@ export default function PageTree() {
   const openPage = useStore((s) => s.openPage);
   const toggleExpanded = useStore((s) => s.toggleExpanded);
   const expand = useStore((s) => s.expand);
-  const showError = useStore((s) => s.showError);
 
   // hooks
   const { t } = useI18n();
@@ -38,9 +37,8 @@ export default function PageTree() {
 
       openPage(page.id);
     },
-    onError: showError,
   });
-  const { movePage } = usePageMove({ onError: showError });
+  const { movePage } = usePageMove();
 
   // memorize
   const rows = useMemo(() => visibleRows(buildTree(pages), new Set(expandedIds)), [pages, expandedIds]);

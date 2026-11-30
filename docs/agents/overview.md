@@ -10,28 +10,27 @@ related:
 
 # Project Overview
 
-> Tauri 2 desktop-app template (Rust + React). It ships a runnable skeleton — main window, settings window, tray, SQLite, auto-update, i18n — plus release/versioning scripts. New apps are built by adding domains on top of it.
+> Damda is a Mac-only, single-user, Notion-style notes app (Tauri 2, Rust + React). Pages form a tree, open in tabs, and are edited in a block editor that saves each page as a JSON file. The design is in [`docs/superpowers/specs/`](../superpowers/specs/) and is built in six plans ([`docs/superpowers/plans/`](../superpowers/plans/)).
 
 ## What it is
 
-- A **template repository**: clone it, rename the placeholders (README → "새 앱으로 만들 때 바꿀 것"), then build features.
-- The skeleton is intentionally minimal but complete end to end. Every layer has one working example to copy:
-  - frontend → command → domain → SQLite: `settings` (greeting, theme, language, auto-update)
-  - app shell: window lifecycle, app menu, tray, updater, launch at login
-  - release: `scripts/release-macos.sh`, `scripts/release-windows.ps1`, `scripts/latest-json.mjs`
-  - versioning: `bump-version-up.sh` + `.github/workflows/bump-version.yml`
+- Built on the `template-rust-app` skeleton: settings window, tray, SQLite, auto-update, i18n, release and versioning scripts are the template's and still work the same way.
+- What Plan 1 added:
+  - `pages` domain (Rust + frontend): page files under `<app data dir>/notes/pages/`, a rebuildable index in `app.db`, commands and React Query hooks
+  - main window: icon rail, page tree (drag to move), tabs, BlockNote editor with autosave, outline panel
+- Not built yet (later plans): attachments, search, trash, tags, databases, iCloud folder mode, Notion import, new icons.
 
 ## What it is not
 
-- Not a component library. UI pieces exist only where the skeleton needs them (`src/shared/components/settings/*`).
-- No HTTP backend. The "backend" is the Rust side of the same app, reached through Tauri commands.
-- No CI build. Releases are built, signed and uploaded from personal machines ([release](./workflow/release.md)).
+- No accounts, no server, no collaboration. The "backend" is the Rust side of the same app.
+- Not a component library. UI pieces exist only where a screen needs them.
+- No CI build. Releases are built, signed and uploaded from a personal Mac ([release](./workflow/release.md)).
 
 ## Platforms
 
-- macOS: Apple Silicon only, Developer ID signed and notarized (App Store Connect API key).
-- Windows: x64 (NSIS installer). No code signing; only the updater `.sig`.
+- macOS 14 or later, Apple Silicon only, Developer ID signed and notarized (App Store Connect API key).
+- No Windows or Linux build. The Windows release scripts (`scripts/*.ps1`) are template leftovers and unused.
 
-## Placeholder names
+## Names
 
-`Damda` (productName) · `com.bobpark.damda` (identifier) · `damda-app` / `damda_app_lib` (crate) · `bob-park/damda-app` (repo). The full rename checklist is in [README.md](../../README.md).
+`Damda` (productName) · `com.bobpark.damda` (identifier) · `damda-app` / `damda_app_lib` (crate) · `bob-park/damda-app` (repo). License: GPL-3.0-only.

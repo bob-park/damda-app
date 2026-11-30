@@ -17,14 +17,13 @@ export default function TabBar() {
   const closeTab = useStore((s) => s.closeTab);
   const outlineCollapsed = useStore((s) => s.outlineCollapsed);
   const toggleOutline = useStore((s) => s.toggleOutline);
-  const showError = useStore((s) => s.showError);
 
   // hooks
   const { t } = useI18n();
 
   // queries
   const { pages } = usePages();
-  const { createPage } = usePageCreate({ onSuccess: (page) => openPage(page.id, true), onError: showError });
+  const { createPage } = usePageCreate({ onSuccess: (page) => openPage(page.id, true) });
 
   // useEffect
   useEffect(() => {

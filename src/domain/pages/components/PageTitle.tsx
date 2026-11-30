@@ -5,7 +5,6 @@ import { usePageIconUpdate, usePageRename, usePages } from '@/domain/pages/queri
 import Icon from '@/shared/components/icon/Icon';
 import useAutosave from '@/shared/hooks/useAutosave';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
-import { useStore } from '@/shared/store/rootStore';
 
 const SAVE_DELAY_MS = 1000;
 
@@ -18,16 +17,13 @@ export default function PageTitle({ page, onEnter }: { page: Page; onEnter: () =
   const [title, setTitle] = useState(page.title);
   const [iconDraft, setIconDraft] = useState<string>();
 
-  // store
-  const showError = useStore((s) => s.showError);
-
   // hooks
   const { t } = useI18n();
 
   // queries
   const { pages } = usePages();
-  const { renamePage } = usePageRename({ onError: showError });
-  const { updatePageIcon } = usePageIconUpdate({ onError: showError });
+  const { renamePage } = usePageRename();
+  const { updatePageIcon } = usePageIconUpdate();
 
   const { schedule } = useAutosave<string>((value) => renamePage({ id: page.id, title: value }), SAVE_DELAY_MS);
 

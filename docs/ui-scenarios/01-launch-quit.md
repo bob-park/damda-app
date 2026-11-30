@@ -11,7 +11,7 @@
 5. Open the tray menu again and choose Quit.
 
 ## Expected
-- Step 2: a main window titled as `app.windows[0].title` in `src-tauri/tauri.conf.json` (`Damda`); it shows the greeting heading (non-empty).
+- Step 2: a main window titled as `app.windows[0].title` in `src-tauri/tauri.conf.json` (`Damda`); it shows the icon rail, the page tree (or `pages.empty`), and the tab bar.
 - Step 3: the window hides, the process keeps running (`list-apps` still lists it).
 - Step 4: tray item native label `open` "Open" / "열기" (`src-tauri/src/app/i18n.rs`) shows the main window again.
 - Step 5: tray item `quit` "Quit" / "종료" exits; `list-apps` no longer lists the app.

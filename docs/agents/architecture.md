@@ -24,6 +24,7 @@ component
   → domain/<name>/commands.rs   #[tauri::command], thin: lock state, call domain API
   → domain/<name>/mod.rs        public domain API: validation + rules
   → domain/<name>/repository.rs SQL for this domain's tables
+  → domain/pages/store.rs       page files (`<notes_dir>/pages/<id>.json`), the source of truth for notes
   → shared/db.rs                Connection (opened + migrated at startup)
 ```
 
@@ -34,23 +35,24 @@ Errors travel back as `AppError` → `{ code, message }` ([error-handling](./con
 | Layer | Path | May import `tauri`? |
 | ----- | ---- | ------------------- |
 | Assembly | `lib.rs` | yes — plugins, setup, `generate_handler!` only |
-| App shell | `app/` (state, window, menu, tray, updater, autostart, i18n) | yes |
+| App shell | `app/` (state, window, menu, tray, updater, autostart, i18n, quit) | yes |
 | Domain adapters | `domain/<name>/commands.rs` | yes |
-| Domain core | `domain/<name>/{mod,model,repository}.rs` | **no** |
+| Domain core | `domain/<name>/{mod,model,repository,store}.rs` | **no** |
 | Infrastructure | `shared/` (db, error, migrations) | **no** |
 
 Dependencies point one way: `commands → domain core → shared`. The app shell may call a domain's public API (e.g. `updater` reads `settings::auto_update`).
 
 ## State
 
-- `AppState { db: Mutex<Connection> }` (`app/state.rs`) — one connection, locked per command.
+- `AppState { db: Mutex<Connection>, notes_dir: PathBuf }` (`app/state.rs`) — one connection, locked per command, and the root of the page files.
+- **Notes live in files, not in SQLite.** `<notes_dir>/pages/<id>.json` holds one page each; the `pages` table in `app.db` is an index that `pages::reindex` rebuilds from the files. Every mutation writes the file first, then the index. Never put SQLite files in `notes_dir`.
 - `UpdateState` (`app/updater.rs`) — update status and the downloaded bundle, in memory.
 - Each **window is a separate JS context**: React Query caches and Zustand stores are per window. Cross-window changes are broadcast as Tauri events ([react-query](./libs/react-query.md#multiple-windows)).
 
 ## Startup (`lib.rs` → `setup`)
 
 1. Plugins: single-instance (must be first; a second launch calls `show_main`), log, autostart, updater.
-2. Open + migrate `app.db` in the app data dir → `manage(AppState)`.
+2. Open + migrate `app.db` in the app data dir. `notes_dir` = `<app data dir>/notes`: `pages::store::init`, then `pages::reindex` so the index matches the files → `manage(AppState)`.
 3. macOS app menu (needs `AppState` for its localized labels — keep it after `manage`).
 4. Build windows. They are `create: false` in `tauri.conf.json` so no webview can call a command before state exists.
 5. Tray, then the periodic updater thread.
@@ -59,10 +61,12 @@ Dependencies point one way: `commands → domain core → shared`. The app shell
 
 | Label | Screen | Opened by |
 | ----- | ------ | --------- |
-| `main` | `src/app/App.tsx` | launch, tray "Open", Dock click (`RunEvent::Reopen`), second launch |
+| `main` | `src/app/App.tsx` (icon rail, page tree, tabs, block editor, outline) | launch, tray "Open", Dock click (`RunEvent::Reopen`), second launch |
 | `settings` | `src/app/settings/SettingsApp.tsx` | `Cmd+,` app menu (macOS), `Ctrl+,` keydown (`useSettingsShortcut`), tray "Settings" |
 
 Closing any window **hides** it (`window::hide_on_close`); the app lives in the tray until "Quit". `show_settings` emits `settings://opened` so the page resets to its first tab.
+
+**Quitting** (`app/quit.rs`): the first `RunEvent::ExitRequested` (Cmd+Q, tray Quit, restart) is held for 400 ms while `app://before-quit` is emitted; `useAutosave` flushes pending edits on it, then the app exits. Without this, an edit typed less than a second before quitting is lost.
 
 ## Updater
 
