@@ -177,6 +177,7 @@ export const en = {
       after: 'is after',
       checked: 'is checked',
       unchecked: 'is not checked',
+      anyOf: 'is any of',
     },
   },
   tags: {

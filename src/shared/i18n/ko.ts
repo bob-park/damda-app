@@ -178,6 +178,7 @@ export const ko: Dict = {
       after: '이후',
       checked: '체크됨',
       unchecked: '체크 안 됨',
+      anyOf: '다음 중 하나',
     },
   },
   tags: {
