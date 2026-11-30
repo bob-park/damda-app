@@ -601,6 +601,16 @@ pub fn attachment_path(
     attachments::path(&root, id, file)
 }
 
+/// Deletes everything in a workspace's trash for good (see `purge`). Returns the deleted ids.
+/// Stops at the first failure: what was deleted stays deleted, the rest stays in the trash.
+pub fn empty_trash(conn: &Connection, notes: &Path, ws_id: &str) -> AppResult<Vec<String>> {
+    let mut deleted = Vec::new();
+    for top in list_trash(conn, ws_id)? {
+        deleted.extend(purge(conn, notes, &top.id)?);
+    }
+    Ok(deleted)
+}
+
 /// Deletes a trashed page and everything below it for good: page files, their attachment
 /// folders, index rows. The only place notes are removed from disk. Returns the deleted ids.
 pub fn purge(conn: &Connection, notes: &Path, id: &str) -> AppResult<Vec<String>> {
@@ -1232,6 +1242,35 @@ mod tests {
         let at = get(&conn, dir.path(), &a).unwrap().trashed_at;
         assert!(trash(&conn, dir.path(), &a).unwrap().is_empty());
         assert_eq!(get(&conn, dir.path(), &a).unwrap().trashed_at, at);
+    }
+
+    #[test]
+    fn empty_trash_deletes_everything_in_the_trash_of_that_workspace_only() {
+        let (conn, dir) = setup();
+        let ws = ws(dir.path());
+        let kept = create(&conn, dir.path(), &ws, None).unwrap();
+        let a = create(&conn, dir.path(), &ws, None).unwrap();
+        let a_child = create(&conn, dir.path(), &ws, Some(&a.id)).unwrap();
+        let b = create(&conn, dir.path(), &ws, None).unwrap();
+        trash(&conn, dir.path(), &a.id).unwrap();
+        trash(&conn, dir.path(), &b.id).unwrap();
+        let other = workspaces::create(&conn, dir.path(), "Other").unwrap();
+        let elsewhere = create(&conn, dir.path(), &other.id, None).unwrap();
+        trash(&conn, dir.path(), &elsewhere.id).unwrap();
+
+        let mut deleted = empty_trash(&conn, dir.path(), &ws).unwrap();
+        deleted.sort();
+
+        let mut expected = vec![a.id.clone(), a_child.id.clone(), b.id.clone()];
+        expected.sort();
+        assert_eq!(deleted, expected);
+        assert!(list_trash(&conn, &ws).unwrap().is_empty());
+        assert!(!file(dir.path(), &a_child.id).exists());
+        assert_eq!(children(&conn, None), vec![kept.id]);
+        // Another workspace's trash is not touched.
+        assert_eq!(list_trash(&conn, &other.id).unwrap().len(), 1);
+        // An empty trash is fine.
+        assert!(empty_trash(&conn, dir.path(), &ws).unwrap().is_empty());
     }
 
     #[test]

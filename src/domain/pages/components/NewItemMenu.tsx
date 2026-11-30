@@ -57,7 +57,7 @@ export default function NewItemMenu({ onNewPage, onNewDatabase }: NewItemMenuPro
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="bg-accent-subtle text-primary flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1.5 font-semibold"
+        className="bg-accent-subtle text-primary flex h-7 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1.5 font-semibold focus-visible:-outline-offset-2"
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name="plus" size={14} />

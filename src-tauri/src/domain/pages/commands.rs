@@ -94,6 +94,11 @@ pub fn list_trash(state: State<AppState>, workspace_id: String) -> AppResult<Vec
 }
 
 #[tauri::command]
+pub fn empty_trash(state: State<AppState>, workspace_id: String) -> AppResult<Vec<String>> {
+    super::empty_trash(&state.db.lock().unwrap(), &state.notes(), &workspace_id)
+}
+
+#[tauri::command]
 pub fn purge_page(state: State<AppState>, id: String) -> AppResult<Vec<String>> {
     super::purge(&state.db.lock().unwrap(), &state.notes(), &id)
 }

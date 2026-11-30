@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { EMPTY_LAYOUT, layoutFor, parseSaved, pickWorkspace } from './workspaceLayout.ts';
+import {
+  EMPTY_LAYOUT,
+  SIDEBAR_WIDTH,
+  clampSidebarWidth,
+  layoutFor,
+  parseSaved,
+  pickWorkspace,
+} from './workspaceLayout.ts';
 
 test('parses the per-workspace shape', () => {
   const saved = parseSaved(
@@ -65,4 +72,13 @@ test('pickWorkspace keeps a saved id that exists and falls back to the first', (
   assert.equal(pickWorkspace('gone', ['w1', 'w2']), 'w1');
   assert.equal(pickWorkspace(undefined, ['w1']), 'w1');
   assert.equal(pickWorkspace('w1', []), undefined);
+});
+
+test('the sidebar width is remembered, kept within bounds, and defaults when unreadable', () => {
+  assert.equal(parseSaved(JSON.stringify({ layouts: {}, sidebarWidth: 300 })).sidebarWidth, 300);
+  assert.equal(parseSaved(JSON.stringify({ layouts: {}, sidebarWidth: 5000 })).sidebarWidth, SIDEBAR_WIDTH.max);
+  assert.equal(parseSaved(JSON.stringify({ layouts: {}, sidebarWidth: 'wide' })).sidebarWidth, SIDEBAR_WIDTH.default);
+  assert.equal(parseSaved(undefined).sidebarWidth, SIDEBAR_WIDTH.default);
+  assert.equal(clampSidebarWidth(SIDEBAR_WIDTH.min - 50), SIDEBAR_WIDTH.min);
+  assert.equal(clampSidebarWidth(250.6), 251);
 });

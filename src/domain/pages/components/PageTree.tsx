@@ -143,7 +143,7 @@ export default function PageTree() {
       <button
         type="button"
         aria-keyshortcuts="Meta+K"
-        className="border-base-300 bg-base-100 text-muted flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-1.5"
+        className="border-base-300 bg-base-100 text-muted flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-1.5 focus-visible:-outline-offset-2"
         onClick={() => openSearch()}
       >
         <Icon name="search" size={14} />

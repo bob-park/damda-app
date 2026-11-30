@@ -28,6 +28,7 @@ export const en = {
     search: 'Search',
     settings: 'Settings',
     label: 'Navigation',
+    resizeSidebar: 'Resize the sidebar (double-click to reset)',
   },
   workspaces: {
     switcher: (name: string) => `Workspace: ${name}`,
@@ -213,6 +214,10 @@ export const en = {
     deleteOf: (title: string) => `Delete “${title}” forever`,
     confirmTitle: (title: string) => `Delete “${title}” forever?`,
     confirmBody: 'The page, its subpages and their attachments are removed from this Mac. This cannot be undone.',
+    emptyAll: 'Empty trash',
+    confirmEmptyTitle: 'Empty the trash?',
+    confirmEmptyBody: (count: number) =>
+      `${count} ${count === 1 ? 'item' : 'items'} in the trash, with their subpages and attached files, will be deleted from this Mac. This can’t be undone.`,
   },
   common: {
     cancel: 'Cancel',

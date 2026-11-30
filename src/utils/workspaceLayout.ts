@@ -13,7 +13,15 @@ export interface Saved {
   legacy?: Layout;
   sidebarCollapsed: boolean;
   outlineCollapsed: boolean;
+  /** Width of the sidebar in pixels, as the user dragged it. */
+  sidebarWidth: number;
 }
+
+/** How wide the sidebar may be dragged, in pixels. */
+export const SIDEBAR_WIDTH = { min: 180, default: 210, max: 480 } as const;
+
+export const clampSidebarWidth = (width: number) =>
+  Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
 
 export const EMPTY_LAYOUT: Layout = { tabs: [], activeTabId: undefined, expandedIds: [] };
 
@@ -66,6 +74,10 @@ export function parseSaved(raw: string | undefined): Saved {
     legacy: isRecord(root.layouts) ? undefined : toLayout(root),
     sidebarCollapsed: root.sidebarCollapsed === true,
     outlineCollapsed: root.outlineCollapsed === true,
+    sidebarWidth:
+      typeof root.sidebarWidth === 'number' && Number.isFinite(root.sidebarWidth)
+        ? clampSidebarWidth(root.sidebarWidth)
+        : SIDEBAR_WIDTH.default,
   };
 }
 

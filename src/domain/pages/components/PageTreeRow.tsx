@@ -126,12 +126,17 @@ export default function PageTreeRow({
       // menu item would become a drag of the row instead of a click on the item.
       draggable={!menuOpen}
       style={{ paddingLeft: 4 + depth * 14 }}
-      className={cx('group relative flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg pr-1', {
-        'bg-accent-subtle text-primary font-semibold': active || dropZone === 'inside',
-        'hover:bg-subtle': !active && dropZone !== 'inside',
-        'shadow-[inset_0_2px_0_var(--color-primary)]': dropZone === 'before',
-        'shadow-[inset_0_-2px_0_var(--color-primary)]': dropZone === 'after',
-      })}
+      // The ring goes inside the edge: the row is as wide as the sidebar, and one drawn outside
+      // it (the global 2px offset) would stick out past it.
+      className={cx(
+        'group relative flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg pr-1 focus-visible:-outline-offset-2',
+        {
+          'bg-accent-subtle text-primary font-semibold': active || dropZone === 'inside',
+          'hover:bg-subtle': !active && dropZone !== 'inside',
+          'shadow-[inset_0_2px_0_var(--color-primary)]': dropZone === 'before',
+          'shadow-[inset_0_-2px_0_var(--color-primary)]': dropZone === 'after',
+        },
+      )}
       onClick={(e) => onOpen(e.metaKey)}
       onFocus={onFocus}
       onKeyDown={onKeyDown}

@@ -29,6 +29,7 @@ export const ko: Dict = {
     search: '검색',
     settings: '설정',
     label: '탐색',
+    resizeSidebar: '사이드바 너비 조절 (두 번 누르면 원래대로)',
   },
   workspaces: {
     switcher: (name: string) => `워크스페이스: ${name}`,
@@ -214,6 +215,10 @@ export const ko: Dict = {
     deleteOf: (title: string) => `“${title}” 완전히 삭제`,
     confirmTitle: (title: string) => `“${title}” 페이지를 완전히 삭제할까요?`,
     confirmBody: '이 페이지와 하위 페이지, 첨부 파일이 이 Mac에서 지워져요. 되돌릴 수 없어요.',
+    emptyAll: '휴지통 비우기',
+    confirmEmptyTitle: '휴지통을 비울까요?',
+    confirmEmptyBody: (count: number) =>
+      `휴지통에 있는 ${count}개 항목과 그 하위 페이지, 첨부 파일이 이 Mac에서 지워져요. 되돌릴 수 없어요.`,
   },
   common: {
     cancel: '취소',

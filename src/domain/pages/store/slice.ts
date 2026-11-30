@@ -1,7 +1,14 @@
 import type { PagesState } from '@/domain/pages/store/pages.state';
 import type { BoundState } from '@/shared/store/rootStore';
 import { closeTab, openTab, pruneTabs } from '@/utils/tabs';
-import { EMPTY_LAYOUT, type Layout, type Saved, layoutFor, parseSaved } from '@/utils/workspaceLayout';
+import {
+  EMPTY_LAYOUT,
+  type Layout,
+  type Saved,
+  clampSidebarWidth,
+  layoutFor,
+  parseSaved,
+} from '@/utils/workspaceLayout';
 
 import type { SlicePattern } from 'zustand';
 
@@ -20,7 +27,7 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
   const saved = load();
 
   const save = () => {
-    const { workspaceId, tabs, activeTabId, expandedIds, sidebarCollapsed, outlineCollapsed } = get();
+    const { workspaceId, tabs, activeTabId, expandedIds, sidebarCollapsed, outlineCollapsed, sidebarWidth } = get();
 
     if (workspaceId) {
       saved.layouts[workspaceId] = { tabs, activeTabId, expandedIds };
@@ -29,7 +36,7 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ workspaceId, layouts: saved.layouts, sidebarCollapsed, outlineCollapsed }),
+        JSON.stringify({ workspaceId, layouts: saved.layouts, sidebarCollapsed, outlineCollapsed, sidebarWidth }),
       );
     } catch {
       // Storage can be full or blocked; the layout then simply isn't restored next time.
@@ -54,6 +61,7 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
     ...initial,
     sidebarCollapsed: saved.sidebarCollapsed,
     outlineCollapsed: saved.outlineCollapsed,
+    sidebarWidth: saved.sidebarWidth,
     setWorkspace: (id) => {
       if (get().workspaceId === id) {
         return;
@@ -142,6 +150,10 @@ const createPagesSlice: SlicePattern<PagesState, BoundState> = (set, get) => {
       update((state) => {
         state.sidebarCollapsed = !state.sidebarCollapsed;
       }, 'toggleSidebar'),
+    setSidebarWidth: (width) =>
+      update((state) => {
+        state.sidebarWidth = clampSidebarWidth(width);
+      }, 'setSidebarWidth'),
     toggleOutline: () =>
       update((state) => {
         state.outlineCollapsed = !state.outlineCollapsed;

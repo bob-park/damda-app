@@ -110,6 +110,7 @@ pub fn run() {
             pages::commands::restore_page,
             pages::commands::list_trash,
             pages::commands::purge_page,
+            pages::commands::empty_trash,
             pages::commands::set_page_cover,
             pages::commands::create_database,
             pages::commands::set_database,

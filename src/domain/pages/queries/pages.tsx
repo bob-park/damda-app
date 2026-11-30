@@ -4,6 +4,7 @@ import {
   attachmentUrl,
   createDatabase,
   createPage,
+  emptyTrash,
   getPage,
   listPages,
   listTrash,
@@ -217,6 +218,12 @@ export function usePageRestore(handle: QueryMutationHandle<string[]> = {}) {
   const { mutate, isLoading } = useTrashMutation('restore', restorePage, handle);
 
   return { restorePage: mutate, isLoading };
+}
+
+export function useTrashEmpty(handle: QueryMutationHandle<string[]> = {}) {
+  const { mutate, isLoading } = useTrashMutation('empty', emptyTrash, handle);
+
+  return { emptyTrash: mutate, isLoading };
 }
 
 export function usePagePurge(handle: QueryMutationHandle<string[]> = {}) {

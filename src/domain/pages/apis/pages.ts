@@ -46,6 +46,11 @@ export async function listTrash(workspaceId: string) {
 }
 
 /** Deletes a trashed page and its subpages for good. */
+/** Deletes everything in the workspace's trash for good; returns the ids it deleted. */
+export async function emptyTrash(workspaceId: string) {
+  return call<string[]>('empty_trash', { workspaceId });
+}
+
 export async function purgePage(id: string) {
   return call<string[]>('purge_page', { id });
 }

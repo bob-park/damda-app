@@ -31,4 +31,7 @@ export interface PagesState {
   expand: (ids: string[]) => void;
   toggleSidebar: () => void;
   toggleOutline: () => void;
+  /** Sidebar width in pixels; kept within `SIDEBAR_WIDTH`. */
+  sidebarWidth: number;
+  setSidebarWidth: (width: number) => void;
 }
