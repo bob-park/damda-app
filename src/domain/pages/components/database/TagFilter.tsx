@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import Icon from '@/shared/components/icon/Icon';
 import { useI18n } from '@/shared/providers/i18n/I18nProvider';
@@ -17,7 +17,7 @@ import {
 } from '@/utils/database';
 import { tagStyle } from '@/utils/tagColors';
 
-const CHIP = 'inline-flex h-[22px] max-w-48 min-w-0 items-center rounded-md px-1.5 text-[12px]';
+const CHIP = 'inline-flex h-[22px] min-w-0 items-center rounded-md px-1.5 text-[12px]';
 const HEADING = 'text-muted flex h-7 shrink-0 items-center px-1.5 text-[11px]';
 
 interface TagFilterProps {
@@ -35,6 +35,7 @@ interface TagFilterProps {
 export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) {
   // ref
   const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   // A checked tag moves to the top group; its checkbox takes the focus back there, without
   // scrolling a long list away from where the next tag is.
   const refocusRef = useRef<string>(undefined);
@@ -45,6 +46,7 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
 
   // hooks
   const { t } = useI18n();
+  const baseId = useId();
 
   // useEffect
   useEffect(() => {
@@ -66,8 +68,17 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
       .filter(Boolean)
       .join(' · ');
 
-  const renderFacet = (facet: TagFacet) => {
+  /** A button that removes itself would drop the focus, and Escape with it: the search takes it. */
+  const handleRemove = (filters: Filter[]) => {
+    searchRef.current?.focus();
+    onChange(filters);
+  };
+
+  /** `withProperty`: among the checked tags, where two properties can hold the same name. */
+  const renderFacet = (facet: TagFacet, withProperty: boolean) => {
     const key = `${facet.propertyId}:${facet.optionId}`;
+    const countId = `${baseId}-count-${key}`;
+    const propertyId = `${baseId}-property-${key}`;
 
     return (
       <label
@@ -78,6 +89,9 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
           type="checkbox"
           data-tag={key}
           className="accent-primary shrink-0"
+          // The name alone: read with the count beside it, a tag "v" with 12 rows is "v12".
+          aria-label={facet.name}
+          aria-describedby={withProperty ? `${propertyId} ${countId}` : countId}
           checked={facet.selected}
           onChange={() => {
             refocusRef.current = key;
@@ -87,7 +101,14 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
         <span className={CHIP} style={tagStyle(facet.color)} title={facet.name}>
           <span className="truncate">{facet.name}</span>
         </span>
-        <span className="text-muted ml-auto shrink-0 pl-2 text-[12px] tabular-nums">{facet.count}</span>
+        {withProperty && (
+          <span id={propertyId} className="text-muted shrink-0 text-[11px]">
+            {facet.propertyName}
+          </span>
+        )}
+        <span id={countId} className="text-muted ml-auto shrink-0 pl-2 text-[12px] tabular-nums">
+          {facet.count}
+        </span>
       </label>
     );
   };
@@ -105,16 +126,21 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
 
     return items.length > 0 ? [{ id: property.id, name: property.name, items }] : [];
   });
+  const severalProperties = new Set(facets.map((facet) => facet.propertyId)).size > 1;
+  const nothingFound = facets.length > 0 && shown.length === 0;
 
   return (
     <>
       {facets.length > 0 && (
         <input
+          ref={searchRef}
           type="text"
+          // Focus starts inside the popover, so Escape closes it however it was opened.
+          autoFocus
           aria-label={t.database.tagSearch}
           placeholder={t.database.tagSearch}
           maxLength={200}
-          className="border-base-300 bg-base-100 placeholder:text-muted h-8 w-full shrink-0 rounded-lg border px-2 select-text"
+          className="border-base-300 bg-base-100 placeholder:text-muted h-8 w-full shrink-0 rounded-lg border px-2 -outline-offset-1 select-text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -129,15 +155,22 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
             aria-label={`${t.database.removeFilter}: ${describe(property, filter)}`}
             title={t.database.removeFilter}
             className="text-muted hover:bg-subtle flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md"
-            onClick={() => onChange(view.filters.filter((_, i) => i !== index))}
+            onClick={() => handleRemove(view.filters.filter((_, i) => i !== index))}
           >
             <Icon name="close" size={12} />
           </button>
         </div>
       ))}
       {facets.length === 0 && <p className="text-muted px-1.5 py-1">{t.database.noTags}</p>}
-      {facets.length > 0 && shown.length === 0 && <p className="text-muted px-1.5 py-1">{t.database.noTagMatch}</p>}
-      <div ref={listRef} className="flex max-h-[min(320px,calc(100vh-14rem))] flex-col overflow-y-auto empty:hidden">
+      {nothingFound && <p className="text-muted px-1.5 py-1">{t.database.noTagMatch}</p>}
+      {/* Always there, so a search that ends with nothing is announced. */}
+      <span role="status" className="sr-only">
+        {nothingFound ? t.database.noTagMatch : ''}
+      </span>
+      <div
+        ref={listRef}
+        className="flex max-h-[min(320px,calc(100vh-14rem))] flex-col overflow-y-auto overscroll-contain empty:hidden"
+      >
         {checkedCount > 0 && (
           <div role="group" aria-label={t.database.tagsSelected(checkedCount)} className="flex flex-col">
             <div className={HEADING}>
@@ -145,18 +178,18 @@ export default function TagFilter({ db, view, rows, onChange }: TagFilterProps) 
               <button
                 type="button"
                 className="text-primary hover:bg-subtle cursor-pointer rounded-md px-1.5 py-0.5"
-                onClick={() => onChange(clearTags(db, view))}
+                onClick={() => handleRemove(clearTags(db, view))}
               >
                 {t.database.clearTags}
               </button>
             </div>
-            {checked.map(renderFacet)}
+            {checked.map((facet) => renderFacet(facet, severalProperties))}
           </div>
         )}
         {groups.map((group) => (
           <div key={group.id} role="group" aria-label={group.name} className="flex flex-col">
             <p className={HEADING}>{group.name}</p>
-            {group.items.map(renderFacet)}
+            {group.items.map((facet) => renderFacet(facet, false))}
           </div>
         ))}
       </div>

@@ -50,7 +50,8 @@ function Popover({ label, count, children }: { label: string; count?: number; ch
         onClick={() => setOpen((v) => !v)}
       >
         {label}
-        {count ? <span className="text-primary font-semibold">{count}</span> : undefined}
+        {/* The space is for the accessible name ("Filter 2"); the gap draws the distance. */}
+        {count ? <span className="text-primary font-semibold tabular-nums"> {count}</span> : undefined}
       </button>
       {open && (
         <div
