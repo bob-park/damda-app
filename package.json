@@ -25,6 +25,8 @@
     "@tauri-apps/api": "^2.12.5",
     "classnames": "^2.5.1",
     "immer": "^11.2.10",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

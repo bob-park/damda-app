@@ -10,12 +10,16 @@ import {
   applyView,
   cellText,
   cellValue,
+  clearTags,
   defaultDatabase,
   groupRows,
   opsFor,
+  otherFilters,
   readDatabase,
   removeProperty,
   removeView,
+  tagFacets,
+  toggleTag,
   updateProperty,
   updateView,
 } from './database.ts';
@@ -413,4 +417,126 @@ test('a filter on an option or tag that no longer exists is ignored', () => {
   assert.deepEqual(filtered('tags', 'contains', 'deleted-tag'), all);
   // A tag that exists still filters.
   assert.deepEqual(filtered('tags', 'notContains', 't1'), ['r2', 'r3']);
+});
+
+const anyOf = (propertyId: string, values: string[]) =>
+  ids(applyView(rows, db, view({ filters: [{ propertyId, op: 'anyOf', values }] }), ctx));
+
+test('anyOf keeps rows that hold any of the options', () => {
+  assert.deepEqual(anyOf('kinds', ['b']), ['r2']);
+  assert.deepEqual(anyOf('kinds', ['a', 'b']), ['r1', 'r2']);
+  assert.deepEqual(anyOf('status', ['todo', 'done']), ['r1', 'r2', 'r3']);
+  // Nothing chosen, or only options that no longer exist: no filter at all.
+  assert.deepEqual(anyOf('kinds', []), ['r1', 'r2', 'r3', 'r4']);
+  assert.deepEqual(anyOf('kinds', ['gone']), ['r1', 'r2', 'r3', 'r4']);
+  assert.deepEqual(anyOf('kinds', ['gone', 'b']), ['r2']);
+  // On a property that has no options to choose from, the rule means nothing.
+  assert.deepEqual(anyOf('note', ['a']), ['r1', 'r2', 'r3', 'r4']);
+});
+
+test('anyOf on one property and another filter both have to match', () => {
+  const both = view({
+    filters: [
+      { propertyId: 'kinds', op: 'anyOf', values: ['a', 'b'] },
+      { propertyId: 'status', op: 'anyOf', values: ['done'] },
+    ],
+  });
+
+  assert.deepEqual(ids(applyView(rows, db, both, ctx)), ['r2']);
+});
+
+test('tagFacets lists select and multi-select options with what is checked and how many rows hold each', () => {
+  const facets = tagFacets(
+    db,
+    view({
+      filters: [
+        { propertyId: 'kinds', op: 'anyOf', values: ['b'] },
+        { propertyId: 'status', op: 'is', value: 'done' },
+      ],
+    }),
+    rows,
+  );
+
+  assert.deepEqual(
+    facets.map((f) => [f.propertyId, f.optionId, f.selected, f.count]),
+    [
+      ['status', 'todo', false, 1],
+      ['status', 'done', true, 2],
+      ['kinds', 'a', false, 2],
+      ['kinds', 'b', true, 1],
+    ],
+  );
+  assert.deepEqual([facets[3].propertyName, facets[3].name, facets[3].color], ['Kinds', 'Beta', 'red']);
+});
+
+test('toggleTag folds a property’s tag filters into one anyOf and leaves the rest alone', () => {
+  const start = view({
+    filters: [
+      { propertyId: 'note', op: 'isNotEmpty' },
+      { propertyId: 'kinds', op: 'contains', value: 'a' },
+      { propertyId: 'kinds', op: 'contains', value: 'b' },
+    ],
+  });
+
+  // Unchecking b: the two imported filters become one.
+  assert.deepEqual(toggleTag(db, start, 'kinds', 'b'), [
+    { propertyId: 'note', op: 'isNotEmpty' },
+    { propertyId: 'kinds', op: 'anyOf', values: ['a'] },
+  ]);
+  // Checking in another property appends.
+  assert.deepEqual(toggleTag(db, start, 'status', 'done').at(-1), {
+    propertyId: 'status',
+    op: 'anyOf',
+    values: ['done'],
+  });
+  // Unchecking the last one removes the filter.
+  assert.deepEqual(
+    toggleTag(db, view({ filters: [{ propertyId: 'kinds', op: 'anyOf', values: ['a'] }] }), 'kinds', 'a'),
+    [],
+  );
+  // Values keep option order, not click order.
+  assert.deepEqual(
+    toggleTag(db, view({ filters: [{ propertyId: 'kinds', op: 'anyOf', values: ['b'] }] }), 'kinds', 'a'),
+    [{ propertyId: 'kinds', op: 'anyOf', values: ['a', 'b'] }],
+  );
+});
+
+test('clearTags removes tag filters only; otherFilters lists the rest with their index', () => {
+  const v = view({
+    filters: [
+      { propertyId: 'kinds', op: 'anyOf', values: ['a'] },
+      { propertyId: 'note', op: 'contains', value: 'x' },
+      { propertyId: 'status', op: 'is', value: 'done' },
+      { propertyId: 'kinds', op: 'notContains', value: 'a' },
+      { propertyId: 'gone', op: 'is', value: 'x' },
+    ],
+  });
+
+  assert.deepEqual(
+    clearTags(db, v).map((f) => f.op),
+    ['contains', 'notContains', 'is'],
+  );
+  assert.deepEqual(
+    otherFilters(db, v).map((f) => [f.index, f.filter.op]),
+    [
+      [1, 'contains'],
+      [3, 'notContains'],
+    ],
+  );
+});
+
+test('otherFilters leaves out a rule that was never given a value: it filters nothing', () => {
+  const v = view({
+    filters: [
+      { propertyId: 'kinds', op: 'contains' },
+      { propertyId: 'title', op: 'contains', value: '' },
+      { propertyId: 'note', op: 'isEmpty' },
+      { propertyId: 'ok', op: 'checked' },
+    ],
+  });
+
+  assert.deepEqual(
+    otherFilters(db, v).map((f) => f.index),
+    [2, 3],
+  );
 });

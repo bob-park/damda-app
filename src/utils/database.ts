@@ -24,12 +24,24 @@ export interface PropertyDef {
 }
 
 export type FilterOp =
-  'contains' | 'notContains' | 'is' | 'isNot' | 'isEmpty' | 'isNotEmpty' | 'before' | 'after' | 'checked' | 'unchecked';
+  | 'contains'
+  | 'notContains'
+  | 'is'
+  | 'isNot'
+  | 'isEmpty'
+  | 'isNotEmpty'
+  | 'before'
+  | 'after'
+  | 'checked'
+  | 'unchecked'
+  | 'anyOf';
 
 export interface Filter {
   propertyId: string;
   op: FilterOp | (string & {});
   value?: string;
+  /** Option ids, for `anyOf`: the row passes when it holds any of them. */
+  values?: string[];
 }
 
 export interface Sort {
@@ -224,10 +236,46 @@ function isEmpty(value: CellValue): boolean {
   return Array.isArray(value) && value.length === 0;
 }
 
+/** Operators that compare against nothing. */
+const NO_VALUE_OPS: string[] = ['isEmpty', 'isNotEmpty', 'checked', 'unchecked'];
+
+const isTagProperty = (property: PropertyDef) => property.type === 'select' || property.type === 'multiSelect';
+
+/**
+ * The option ids a filter asks for, when it is a "tag filter" of this property: `anyOf`, or
+ * the single-option rule an older view or a Notion import holds (`contains` on a multi-select,
+ * `is` on a select). Undefined for every other filter.
+ */
+function chosenIds(property: PropertyDef, filter: Filter): string[] | undefined {
+  if (filter.propertyId !== property.id || !isTagProperty(property)) {
+    return undefined;
+  }
+
+  if (filter.op === 'anyOf') {
+    return Array.isArray(filter.values) ? filter.values : [];
+  }
+
+  return filter.op === (property.type === 'multiSelect' ? 'contains' : 'is') && filter.value
+    ? [filter.value]
+    : undefined;
+}
+
 /** Whether a row passes one filter. An operator or value that makes no sense passes everything. */
 function matches(row: RowLike, property: PropertyDef, filter: Filter, tags: TagLike[]): boolean {
   const value = cellValue(row, property);
   const needle = filter.value ?? '';
+
+  if (filter.op === 'anyOf') {
+    // Options deleted since are ignored; with none left, or on a property without options,
+    // the rule no longer means anything.
+    const chosen = chosenIds(property, filter)?.filter((id) => property.options?.some((o) => o.id === id)) ?? [];
+
+    if (chosen.length === 0) {
+      return true;
+    }
+
+    return Array.isArray(value) ? chosen.some((id) => value.includes(id)) : chosen.some((id) => id === value);
+  }
 
   // The property changed type since the filter was made: the rule no longer means anything.
   if (!opsFor(property.type).some((op) => op === filter.op)) {
@@ -290,6 +338,89 @@ function matches(row: RowLike, property: PropertyDef, filter: Filter, tags: TagL
     default:
       return true;
   }
+}
+
+/** One tag the filter list offers: an option of a select or multi-select property. */
+export interface TagFacet {
+  propertyId: string;
+  propertyName: string;
+  optionId: string;
+  name: string;
+  color: string;
+  /** The view filters by it. */
+  selected: boolean;
+  /** How many of the rows hold it. */
+  count: number;
+}
+
+/** Every tag of the database, in property then option order, for the filter list. */
+export function tagFacets(db: DatabaseDef, view: ViewDef, rows: RowLike[]): TagFacet[] {
+  return db.properties.filter(isTagProperty).flatMap((property) => {
+    const selected = view.filters.flatMap((filter) => chosenIds(property, filter) ?? []);
+
+    return (property.options ?? []).map((option) => ({
+      propertyId: property.id,
+      propertyName: property.name,
+      optionId: option.id,
+      name: option.name,
+      color: option.color,
+      selected: selected.includes(option.id),
+      count: rows.filter((row) => {
+        const value = cellValue(row, property);
+
+        return Array.isArray(value) ? value.includes(option.id) : value === option.id;
+      }).length,
+    }));
+  });
+}
+
+/**
+ * The view's filters after a tag is checked or unchecked. The property's tag filters become
+ * one `anyOf` where the first of them stood (at the end if there was none), or nothing when
+ * no tag is left. Other filters are untouched.
+ */
+export function toggleTag(db: DatabaseDef, view: ViewDef, propertyId: string, optionId: string): Filter[] {
+  const property = db.properties.find((item) => item.id === propertyId);
+
+  if (!property || !isTagProperty(property)) {
+    return view.filters;
+  }
+
+  const before = view.filters.flatMap((filter) => chosenIds(property, filter) ?? []);
+  const chosen = before.includes(optionId) ? before.filter((id) => id !== optionId) : [...before, optionId];
+  // In option order, and without options that no longer exist.
+  const values = (property.options ?? []).map((option) => option.id).filter((id) => chosen.includes(id));
+  const merged: Filter[] = values.length > 0 ? [{ propertyId, op: 'anyOf', values }] : [];
+  const first = view.filters.findIndex((filter) => chosenIds(property, filter) !== undefined);
+  const rest = view.filters.flatMap((filter, index) =>
+    index === first ? merged : chosenIds(property, filter) !== undefined ? [] : [filter],
+  );
+
+  return first < 0 ? [...rest, ...merged] : rest;
+}
+
+/** The view's filters without any tag filter. */
+export function clearTags(db: DatabaseDef, view: ViewDef): Filter[] {
+  return view.filters.filter((filter) => !db.properties.some((property) => chosenIds(property, filter) !== undefined));
+}
+
+/**
+ * The filters that narrow the rows but are not a checked tag (a title, a date, "is empty", …),
+ * with their place in `view.filters`. They still apply, so the list shows them with a way to
+ * remove.
+ */
+export function otherFilters(
+  db: DatabaseDef,
+  view: ViewDef,
+): { index: number; filter: Filter; property: PropertyDef }[] {
+  return view.filters.flatMap((filter, index) => {
+    const property = db.properties.find((item) => item.id === filter.propertyId);
+
+    // A rule waiting for a value it never got passes every row: nothing to show or remove.
+    const inert = !NO_VALUE_OPS.includes(filter.op) && !filter.value;
+
+    return property && !inert && chosenIds(property, filter) === undefined ? [{ index, filter, property }] : [];
+  });
 }
 
 /** A comparable key for sorting; undefined means "empty", which always sorts last. */
